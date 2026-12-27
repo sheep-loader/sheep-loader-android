@@ -28,6 +28,8 @@ public final class ModManifest {
     public final List<String> loadAfter;
     public final String mainClass;
     public final List<String> mixins;
+    /** Optional raw metadata flag used by the 8218 easter egg; only meaningful with name "8218". */
+    public final boolean rainfall;
     public final int priority;
     public final Path source;
     public final boolean archive;
@@ -35,7 +37,7 @@ public final class ModManifest {
 
     private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
                         Map<String, String> dependencies, List<String> loadAfter, String mainClass, List<String> mixins,
-                        int priority, Path source, boolean archive, List<Path> codeJars) {
+                        boolean rainfall, int priority, Path source, boolean archive, List<Path> codeJars) {
         this.id = id;
         this.name = name;
         this.version = version;
@@ -45,6 +47,7 @@ public final class ModManifest {
         this.loadAfter = Collections.unmodifiableList(loadAfter);
         this.mainClass = mainClass;
         this.mixins = Collections.unmodifiableList(mixins);
+        this.rainfall = rainfall;
         this.priority = priority;
         this.source = source;
         this.archive = archive;
@@ -129,6 +132,7 @@ public final class ModManifest {
         } else if (p != null) {
             throw new IllegalArgumentException("'priority' must be a number");
         }
+        boolean rainfall = hasRainfallFlag(root);
 
         List<Path> codeJars = new ArrayList<Path>();
         if (archive) {
@@ -148,7 +152,36 @@ public final class ModManifest {
                 codeJars.addAll(jars);
             }
         }
-        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, priority, source, archive, codeJars);
+        Map<String, Object> metadata = Json.asObject(root.get("metadata"));
+        if (!rainfall && metadata != null) {
+            rainfall = hasRainfallFlag(metadata);
+        }
+        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, rainfall, priority, source, archive, codeJars);
+    }
+
+    private static boolean hasRainfallFlag(Map<String, Object> obj) {
+        Object direct = obj.get("rainfall");
+        if (direct instanceof Boolean) {
+            return (Boolean) direct;
+        }
+        if (direct instanceof Number) {
+            return ((Number) direct).intValue() == 1;
+        }
+        if (direct instanceof String) {
+            String s = ((String) direct).trim();
+            if ("true".equalsIgnoreCase(s) || "1".equals(s) || "yes".equalsIgnoreCase(s)) {
+                return true;
+            }
+        }
+        for (Object value : obj.values()) {
+            if (value instanceof String) {
+                String s = ((String) value).replace(" ", "");
+                if ("rainfall=true".equalsIgnoreCase(s)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     public static String readModJsonFromJar(Path jar) throws IOException {

@@ -644,11 +644,35 @@ public final class OverlayEngine {
         if (rel == null || rel.isEmpty()) {
             return false;
         }
-        return filesByPath.containsKey(rel)
+        if (filesByPath.containsKey(rel)
                 || patchesByTarget.containsKey(rel)
                 || languagesByTarget.containsKey(rel)
                 || virtualChildren.containsKey(rel)
-                || virtualDirs.contains(rel);
+                || virtualDirs.contains(rel)) {
+            return true;
+        }
+        // libGDX I18NBundle loads an extension-less base handle (e.g. "game/languages/Bundle")
+        // and then asks it for siblings such as "Bundle_cn_sp.properties". Wrap that base handle
+        // as soon as an overlay contributes any sibling so the locale file lookup sees our data.
+        if (rel.indexOf('.') < 0) {
+            String dotted = rel + ".";
+            String underscored = rel + "_";
+            if (hasOverlayPrefix(filesByPath, dotted, underscored)
+                    || hasOverlayPrefix(languagesByTarget, dotted, underscored)
+                    || hasOverlayPrefix(patchesByTarget, dotted, underscored)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasOverlayPrefix(Map<String, ?> map, String dotted, String underscored) {
+        for (String key : map.keySet()) {
+            if (key.startsWith(dotted) || key.startsWith(underscored)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     public boolean isVirtualDirectory(String rel) {

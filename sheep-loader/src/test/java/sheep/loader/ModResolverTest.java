@@ -5,6 +5,7 @@ import org.junit.jupiter.api.io.TempDir;
 import sheep.loader.adapter.Adapter;
 import sheep.loader.log.SheepLog;
 import sheep.loader.mod.ModConfig;
+import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
 
@@ -64,6 +65,30 @@ class ModResolverTest {
             ids.add(r.ordered.get(i).id);
         }
         return ids;
+    }
+
+    @Test
+    void parsesRainfallEasterEggMetadataVariants() throws IOException {
+        ModManifest direct = ModManifest.parse(tmp, false,
+                "{id:'easter.direct', name:'8218', version:'1.0.0', rainfall:true}");
+        assertEquals("8218", direct.name);
+        assertTrue(direct.rainfall);
+
+        ModManifest stringFlag = ModManifest.parse(tmp, false,
+                "{id:'easter.string', name:'8218', version:'1.0.0', rainfall:'true'}");
+        assertTrue(stringFlag.rainfall);
+
+        ModManifest nested = ModManifest.parse(tmp, false,
+                "{id:'easter.nested', name:'8218', version:'1.0.0', metadata:{rainfall:true}}");
+        assertTrue(nested.rainfall);
+
+        ModManifest literal = ModManifest.parse(tmp, false,
+                "{id:'easter.literal', name:'8218', version:'1.0.0', easterEgg:'rainfall=true'}");
+        assertTrue(literal.rainfall);
+
+        ModManifest falseFlag = ModManifest.parse(tmp, false,
+                "{id:'easter.false', name:'8218', version:'1.0.0', rainfall:false}");
+        assertFalse(falseFlag.rainfall);
     }
 
     @Test

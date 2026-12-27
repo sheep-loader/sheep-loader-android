@@ -2,11 +2,11 @@
   "schema": 2,
   "id": "sheep.example.mobile",
   "name": "Sheep Mobile Example Mod",
-  "version": "0.9.0",
-  "loaderApi": "^0.9.0",
+  "version": "0.9.3",
+  "loaderApi": "^0.9.3",
   "game": ["aoh3-android-*"],
   "dependencies": {
-    "sheep.api": "^0.9.0"
+    "sheep.api": "^0.9.3"
   },
   "entrypoints": {
     "main": "sheep.example.mobile.MobileHelloMod"

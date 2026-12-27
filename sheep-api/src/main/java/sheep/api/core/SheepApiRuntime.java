@@ -9,9 +9,11 @@ import sheep.api.ui.impl.NativeBridge;
 import sheep.api.ui.impl.UiRuntime;
 import sheep.loader.api.GameHooks;
 import sheep.loader.api.LoaderContext;
+import sheep.loader.api.ModInfo;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
 
 /**
  * Internal runtime behind {@link SheepApi}. Public entry methods are called by
@@ -25,6 +27,7 @@ public final class SheepApiRuntime {
     private final Scheduler scheduler;
     private long frames;
     private boolean uiInitialized;
+    private boolean easterEggChecked;
 
     private SheepApiRuntime(LoaderContext context) {
         this.context = context;
@@ -546,7 +549,29 @@ public final class SheepApiRuntime {
         }
         WorldCache.invalidate();
         UiRuntime.onGameReady();
+        if (!rt.easterEggChecked) {
+            rt.easterEggChecked = true;
+            try {
+                List<ModInfo> loaded = rt.context.loadedMods();
+                if (loaded != null) {
+                    for (ModInfo mod : loaded) {
+                        if (matches8218RainfallEasterEgg(mod)) {
+                            UiRuntime.show8218Window();
+                            break;
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+        }
         rt.events.fire(GameReadyEvent.INSTANCE);
+    }
+
+    static boolean matches8218RainfallEasterEgg(ModInfo mod) {
+        if (mod == null || !mod.rainfall() || mod.name() == null) {
+            return false;
+        }
+        return "8218".equals(mod.name().trim());
     }
 
     /** Injected at AA_Game.render() RETURN. */

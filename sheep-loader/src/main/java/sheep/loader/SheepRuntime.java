@@ -390,7 +390,7 @@ public final class SheepRuntime {
 
     private void initMods() throws Exception {
         for (ModManifest m : resolution.ordered) {
-            ModInfo info = new ModInfo(m.id, m.name, m.version, m.source, m.archive);
+            ModInfo info = new ModInfo(m.id, m.name, m.version, m.source, m.archive, m.rainfall);
             activeInfos.put(m.id, info);
             activeMods.add(m);
             LoaderContextImpl ctx = new LoaderContextImpl(this, m, info, loaderInfo);

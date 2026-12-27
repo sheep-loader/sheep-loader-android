@@ -29,7 +29,7 @@ import java.util.List;
  * mod initializer has run (before the game window starts).
  */
 public final class SheepApi {
-    public static final String API_VERSION = "0.9.0";
+    public static final String API_VERSION = "0.9.3";
     private static volatile SheepApiRuntime runtime;
 
     private SheepApi() {

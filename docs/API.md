@@ -1,6 +1,6 @@
-# Sheep API 0.9.0
+# Sheep API 0.9.3
 
-> **Android（0.9.0）**：手机运行时内置本 API（与 PC 0.9.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 `docs/MOBILE.md`。
+> **Android（0.9.3）**：手机运行时内置本 API（与 PC 0.9.3 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.3"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -13,7 +13,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.9.0" }
+"dependencies": { "sheep.api": "^0.9.3" }
 ```
 
 ---
@@ -39,9 +39,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.0",
+  "loaderApi": "^0.9.3",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.0" },
+  "dependencies": { "sheep.api": "^0.9.3" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }
@@ -362,7 +362,7 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 - `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
 - 以上均为离线静态校验，**未自动启动游戏**；实机交互仍由用户手动验证，完整清单见 [TESTING.md](TESTING.md)。
 - `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；0.9.0 起还包含 `workshop.txt`、恢复状态（`recovery.json`/`recovery-needed`）、备份状态与 `reports/selftest-report.json`。`preflight` 做 overlay 干跑、加载顺序冲突与 JSON 覆盖结果语法检查，并输出 OverlayEngine 诊断。
-- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见证件 `README.md`。
+- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见 [USAGE.md](USAGE.md) 与 [BUILDING.md](BUILDING.md)。
 
 ## 7. 已知限制
 

@@ -35,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    static final String LOADER_VERSION = "0.9.0";
-    private static final String API_VERSION = "0.9.0";
+    static final String LOADER_VERSION = "0.9.3";
+    private static final String API_VERSION = "0.9.3";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"
@@ -321,7 +321,7 @@ public final class InstallerMain {
             case "uninstall":
                 return uninstall(gameDir, flags.contains("--purge"));
             case "version":
-                System.out.println("sheep-installer " + LOADER_VERSION + " (API " + API_VERSION + ")");
+                System.out.println("sheep-installer " + LOADER_VERSION + " (versionCode " + Adapter.VERSION_CODE + ", API " + API_VERSION + ")");
                 return 0;
             default:
                 throw new UsageException("unknown command: " + command);
@@ -647,6 +647,7 @@ public final class InstallerMain {
         String stateJson = "{\n"
                 + "  \"schema\": 1,\n"
                 + "  \"loaderVersion\": \"" + LOADER_VERSION + "\",\n"
+                + "  \"versionCode\": " + Adapter.VERSION_CODE + ",\n"
                 + "  \"apiVersion\": \"" + API_VERSION + "\",\n"
                 + "  \"adapterId\": \"" + jsonEscape(adapterId) + "\",\n"
                 + "  \"gameVersion\": \"" + jsonEscape(gameVersion) + "\",\n"
@@ -994,6 +995,7 @@ public final class InstallerMain {
         String stateText = new String(Files.readAllBytes(state), StandardCharsets.UTF_8);
         out.println("Game directory : " + gameDir);
         out.println("Loader version : " + jsonString(stateText, "loaderVersion", "?"));
+        out.println("Version code   : " + jsonLong(stateText, "versionCode", -1L));
         out.println("API version    : " + jsonString(stateText, "apiVersion", "?"));
         out.println("Adapter        : " + jsonString(stateText, "adapterId", "?"));
         String expectedSha = jsonString(stateText, "exeSha256", "");
@@ -1298,6 +1300,18 @@ public final class InstallerMain {
             return fallback;
         }
         return m.group(1).replace("\\\"", "\"").replace("\\\\", "\\");
+    }
+
+    static long jsonLong(String json, String key, long fallback) {
+        Matcher m = Pattern.compile("\"" + Pattern.quote(key) + "\"\\s*:\\s*(-?\\d+)").matcher(json);
+        if (!m.find()) {
+            return fallback;
+        }
+        try {
+            return Long.parseLong(m.group(1));
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     private static String jsonEscape(String s) {

@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = ROOT / "adapters" / "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d.json"
-API_VERSION = "0.9.0"
+API_VERSION = "0.9.3"
 
 FEATURE_MATRIX = [
     ("数据 Mod / JSON 补丁 / 语言覆盖", "ok", "ok", "共享 sheep-core overlay 与语言合并管线"),
@@ -1091,7 +1091,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
 
   <section class="section" id="quickstart">
     <div class="section-head"><h2>快速开始</h2></div>
-    <p class="section-desc">给其他开发者的三种最常见接入方式。示例只作接口演示；实际 mod 需要 <code>mod.json</code>（<code>loaderApi: "^0.9.0"</code>，<code>game</code> 声明对应平台）。</p>
+    <p class="section-desc">给其他开发者的三种最常见接入方式。示例只作接口演示；实际 mod 需要 <code>mod.json</code>（<code>loaderApi: "^0.9.3"</code>，<code>game</code> 声明对应平台）。</p>
     <div class="quick-grid">__DEVELOPER_CARDS__</div>
     <div class="code-grid">
       <div class="code-card">
@@ -1202,7 +1202,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <h3>Android 端（共享基线 + 限制）</h3>
         <ul>
           <li>一次性 APK 注入 + 运行时 DEX；公共目录 mod 动态加载（数据/规则/DEX jar）</li>
-          <li>内置 <code>sheep.api</code> 自动满足 <code>"dependencies": {"sheep.api": "^0.9.0"}</code></li>
+          <li>内置 <code>sheep.api</code> 自动满足 <code>"dependencies": {"sheep.api": "^0.9.3"}</code></li>
           <li>支持 JSON 规则、SelfTest、<code>reloadData</code> overlay 热重载、<code>readResource</code></li>
           <li>不支持：Mixin/ASM 字节码 mod、Nashorn 脚本、ASM 原生按钮注入</li>
           <li>固定 __MOBILE_COUNT__ 个 Hook 包装点；可取消事件/完整 67 Hook 尚未全部接入，新增 Hook 需重打 APK</li>

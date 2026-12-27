@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="0.9.0"
+VERSION="0.9.3"
 NAME="sheep-loader-${VERSION}"
 DIST="${ROOT}/dist/${NAME}"
 
@@ -12,6 +12,29 @@ if [ "${1:-}" = "--pc-only" ] || [ "${SHEEP_PACKAGE_PC_ONLY:-0}" = "1" ]; then
 fi
 
 PC_MODULES="sheep-core,sheep-loader,sheep-api,sheep-installer,examples/example-code-mod,examples/example-data-mod,examples/example-mixin-mod"
+
+REQUIRED_LIBS=(
+  sponge-mixin-0.15.5.jar
+  asm-9.6.jar
+  asm-tree-9.6.jar
+  asm-commons-9.6.jar
+  asm-util-9.6.jar
+  asm-analysis-9.6.jar
+)
+missing=0
+for lib in "${REQUIRED_LIBS[@]}"; do
+  if [ ! -f "${ROOT}/runtime-libs/${lib}" ]; then
+    missing=1
+  fi
+done
+if [ "$missing" = "1" ]; then
+  echo "[package] runtime-libs/ is incomplete. runtime-libs jars are not committed to this source repository." >&2
+  echo "[package] See docs/BUILDING.md section '获取 runtime-libs/' for the Maven commands to populate:" >&2
+  for lib in "${REQUIRED_LIBS[@]}"; do
+    [ -f "${ROOT}/runtime-libs/${lib}" ] || echo "[package]   missing runtime-libs/${lib}" >&2
+  done
+  exit 2
+fi
 
 cd "${ROOT}"
 if [ "$PC_ONLY" = "1" ]; then

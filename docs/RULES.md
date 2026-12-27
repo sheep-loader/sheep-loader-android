@@ -1,4 +1,4 @@
-# Sheep 声明式规则（JSON，0.9.0）
+# Sheep 声明式规则（JSON，0.9.3）
 
 不想写 Java 或 JavaScript 也可以用 JSON 规则做玩法修改：规则 mod 是普通数据 mod，在 `mod.json` 中声明 `rules`，`sheep-api` 复用事件总线，在 `LoaderReadyEvent` 之前注册监听器。
 
@@ -11,9 +11,9 @@
   "schema": 2,
   "id": "example.my_rules",
   "version": "1.0.0",
-  "loaderApi": "^0.9.0",
+  "loaderApi": "^0.9.3",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.0" },
+  "dependencies": { "sheep.api": "^0.9.3" },
   "rules": ["rules/main.json"]
 }
 ```

@@ -22,8 +22,11 @@ import java.util.Map;
  *
  * <p>Source priority: {@code -Dsheep.updateUrl=...}, env {@code SHEEP_UPDATE_URL},
  * or {@code sheep-mod/.sheep/update-source.txt}. The source may answer with
- * JSON {@code {"version":"0.9.0","url":"...","notes":"..."}} (also accepts
- * {@code latestVersion}/{@code downloadUrl}).</p>
+ * JSON {@code {"version":"0.9.3","versionCode":903,"url":"...","notes":"..."}}
+ * (also accepts {@code latestVersion}/{@code downloadUrl}). When a numeric
+ * {@code versionCode} is present it is compared directly against
+ * {@link Adapter#VERSION_CODE}; otherwise the version string is compared
+ * numerically (SemVer), so e.g. {@code 0.9.114514 < 0.10.1}.</p>
  */
 final class UpdateChecker {
     private static final long CACHE_TTL_MS = 3L * 24L * 60L * 60L * 1000L;
@@ -32,7 +35,9 @@ final class UpdateChecker {
         boolean configured;
         boolean available;
         String current = Adapter.LOADER_VERSION;
+        long currentCode = Adapter.VERSION_CODE;
         String latest = "";
+        long latestCode = 0L;
         String url = "";
         String notes = "";
         String message = "";
@@ -85,7 +90,8 @@ final class UpdateChecker {
                 if (System.currentTimeMillis() - checkedAt < CACHE_TTL_MS) {
                     fillResult(r, Json.asString(cached.get("latest"), ""),
                             Json.asString(cached.get("url"), ""),
-                            Json.asString(cached.get("notes"), ""));
+                            Json.asString(cached.get("notes"), ""),
+                            number(cached.get("versionCode"), 0L));
                     r.message = "cached";
                     return r;
                 }
@@ -116,24 +122,30 @@ final class UpdateChecker {
             String latest = "";
             String download = "";
             String notes = "";
+            long latestCode = 0L;
             String trimmed = text.trim();
             if (trimmed.startsWith("{")) {
                 Map<String, Object> obj = Json.parseObject(trimmed);
                 latest = firstString(obj, "version", "latestVersion", "latest");
+                latestCode = number(obj.get("versionCode"), number(obj.get("version_code"), 0L));
                 download = firstString(obj, "url", "downloadUrl", "page");
                 notes = firstString(obj, "notes", "changelog", "message");
             } else {
                 latest = trimmed;
             }
-            if (latest.isEmpty()) {
+            if (latest.isEmpty() && latestCode <= 0L) {
                 throw new IOException("update source returned no version");
             }
-            fillResult(r, latest, download, notes);
+            if (latest.isEmpty()) {
+                latest = "versionCode " + latestCode;
+            }
+            fillResult(r, latest, download, notes, latestCode);
             if (cacheFile != null) {
                 try {
                     Map<String, Object> cache = new LinkedHashMap<String, Object>();
                     cache.put("checkedAt", Long.valueOf(System.currentTimeMillis()));
                     cache.put("latest", r.latest);
+                    cache.put("versionCode", Long.valueOf(r.latestCode));
                     cache.put("url", r.url);
                     cache.put("notes", r.notes);
                     Files.createDirectories(cacheFile.getParent());
@@ -177,10 +189,15 @@ final class UpdateChecker {
         return 0;
     }
 
-    private static void fillResult(Result r, String latest, String url, String notes) {
+    static void fillResult(Result r, String latest, String url, String notes, long latestCode) {
         r.latest = latest == null ? "" : latest.trim();
+        r.latestCode = latestCode;
         r.url = url == null ? "" : url.trim();
         r.notes = notes == null ? "" : notes.trim();
+        if (latestCode > 0L) {
+            r.available = latestCode > r.currentCode;
+            return;
+        }
         try {
             SemVer.Version cur = SemVer.Version.parse(r.current);
             SemVer.Version lat = SemVer.Version.parse(r.latest);
@@ -202,6 +219,15 @@ final class UpdateChecker {
     }
 
     private static long number(Object v, long fallback) {
-        return v instanceof Number ? ((Number) v).longValue() : fallback;
+        if (v instanceof Number) {
+            return ((Number) v).longValue();
+        }
+        if (v instanceof String) {
+            try {
+                return Long.parseLong(((String) v).trim());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return fallback;
     }
 }

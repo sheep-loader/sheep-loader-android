@@ -3,6 +3,9 @@ package sheep.loader;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
 import org.objectweb.asm.util.CheckClassAdapter;
 import sheep.loader.asm.HookTransformer;
 
@@ -15,6 +18,10 @@ import java.lang.reflect.Method;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -27,6 +34,8 @@ import static org.junit.jupiter.api.Assertions.*;
  * are performed.
  */
 class HookTransformerTest {
+    private static final String SHEEP_HOOKS_OWNER = "sheep/loader/hooks/SheepHooks";
+
     private static final String[] TARGET_CLASSES = {
             "aoc/kingdoms/lukasz/jakowski/AA_Game",
             "aoc/kingdoms/lukasz/jakowski/FileManager",
@@ -58,9 +67,10 @@ class HookTransformerTest {
         Path newExe = Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe");
         Path steamJar = Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar");
         int tested = 0;
+        Set<String> availableHooks = sheepHookSignatures();
         for (Path target : new Path[]{oldExe, newExe, steamJar}) {
             if (Files.isRegularFile(target)) {
-                verifyBuild(target);
+                verifyBuild(target, availableHooks);
                 tested++;
             }
         }
@@ -68,7 +78,46 @@ class HookTransformerTest {
         assertTrue(tested > 0);
     }
 
-    private void verifyBuild(Path exe) throws Exception {
+    /** Parses SheepHooks.class (no class loading) to collect "name+descriptor" keys. */
+    private static Set<String> sheepHookSignatures() throws Exception {
+        InputStream in = HookTransformerTest.class.getClassLoader().getResourceAsStream(SHEEP_HOOKS_OWNER + ".class");
+        assertNotNull(in, "SheepHooks.class must be on the test classpath");
+        final Set<String> signatures = new HashSet<String>();
+        ClassReader reader = new ClassReader(readAll(in));
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                signatures.add(name + descriptor);
+                return null;
+            }
+        }, ClassReader.SKIP_CODE | ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        return signatures;
+    }
+
+    /** Every INVOKESTATIC emitted toward SheepHooks must match a real SheepHooks method signature. */
+    private static void verifySheepHookCalls(byte[] transformed, Set<String> available, String cls, Path exe) {
+        final List<String> missing = new ArrayList<String>();
+        ClassReader reader = new ClassReader(transformed);
+        reader.accept(new ClassVisitor(Opcodes.ASM9) {
+            @Override
+            public MethodVisitor visitMethod(int access, String name, String descriptor, String signature, String[] exceptions) {
+                return new MethodVisitor(Opcodes.ASM9) {
+                    @Override
+                    public void visitMethodInsn(int opcode, String owner, String name, String descriptor, boolean isInterface) {
+                        if (opcode == Opcodes.INVOKESTATIC && SHEEP_HOOKS_OWNER.equals(owner)) {
+                            String sig = name + descriptor;
+                            if (!available.contains(sig)) {
+                                missing.add(sig);
+                            }
+                        }
+                    }
+                };
+            }
+        }, 0);
+        assertTrue(missing.isEmpty(), "Transformed " + cls + " in " + exe + " calls missing SheepHooks methods: " + missing);
+    }
+
+    private void verifyBuild(Path exe, Set<String> availableHooks) throws Exception {
         HookTransformer transformer = new HookTransformer(null);
         Method transformTarget = HookTransformer.class.getDeclaredMethod("transformTarget", String.class, byte[].class);
         transformTarget.setAccessible(true);
@@ -107,6 +156,7 @@ class HookTransformerTest {
                 CheckClassAdapter.verify(cr, gameLoader, false, new PrintWriter(sw));
                 String errors = sw.toString();
                 assertTrue(errors.trim().isEmpty(), "ASM verify failed for " + cls + " in " + exe + ":\n" + errors);
+                verifySheepHookCalls(transformed, availableHooks, cls, exe);
             }
         }
     }

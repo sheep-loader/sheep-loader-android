@@ -6,7 +6,7 @@
   <parent>
     <groupId>sheep.mod</groupId>
     <artifactId>sheep-loader-parent</artifactId>
-    <version>0.9.0</version>
+    <version>0.9.3</version>
   </parent>
   <artifactId>sheep-installer</artifactId>
   <name>sheep-installer</name>
@@ -20,6 +20,11 @@
     <dependency>
       <groupId>sheep.mod</groupId>
       <artifactId>sheep-core</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.junit.jupiter</groupId>
+      <artifactId>junit-jupiter</artifactId>
+      <scope>test</scope>
     </dependency>
   </dependencies>
 

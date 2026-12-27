@@ -9,9 +9,13 @@ import com.badlogic.gdx.graphics.Pixmap;
 import com.badlogic.gdx.graphics.Texture;
 import com.badlogic.gdx.graphics.g2d.BitmapFont;
 import com.badlogic.gdx.graphics.g2d.SpriteBatch;
+import com.badlogic.gdx.math.Vector2;
 import com.badlogic.gdx.scenes.scene2d.Actor;
 import com.badlogic.gdx.scenes.scene2d.Group;
+import com.badlogic.gdx.scenes.scene2d.InputEvent;
 import com.badlogic.gdx.scenes.scene2d.Stage;
+import com.badlogic.gdx.scenes.scene2d.Touchable;
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener;
 import com.badlogic.gdx.scenes.scene2d.ui.CheckBox;
 import com.badlogic.gdx.scenes.scene2d.ui.Label;
 import com.badlogic.gdx.scenes.scene2d.ui.List;
@@ -70,8 +74,78 @@ public final class UiRuntime {
         return UI;
     }
 
+    public static final String EASTER_EGG_8218_OVERLAY_ID = "sheep.ui.easteregg.8218";
+    public static final String EASTER_EGG_8218_TEXT = "团协会-rainfall-8218不出品";
+    public static final String RESOLUTION_PROMPT_OVERLAY_ID = "sheep.ui.resolution.prompt";
+    public static final String RESOLUTION_PROMPT_TEXT = "您当前分辨率与屏幕分辨率不符，是否改到屏幕分辨率";
+
     public static void onGameReady() {
         UI.gameReady = true;
+    }
+
+    private static void logUi(String message) {
+        try {
+            SheepApiRuntime rt = SheepApiRuntime.get();
+            if (rt != null) {
+                rt.context().logger().info("[sheep-ui] " + message);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private static void logUiWarn(String message) {
+        try {
+            SheepApiRuntime rt = SheepApiRuntime.get();
+            if (rt != null) {
+                rt.context().logger().warn("[sheep-ui] " + message);
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Hidden easter egg: opens a centered modal window showing the 8218 text. */
+    public static void show8218Window() {
+        // The display text contains CJK characters; prefer the game's bundled CJK
+        // font before the first UI frame builds the skin (fall back silently if absent).
+        if (UI.theme.fontPath == null || UI.theme.fontPath.trim().isEmpty()) {
+            try {
+                UI.theme.useDefaultCjkFont(24);
+            } catch (Throwable ignored) {
+            }
+        }
+        logUi("8218 window opened");
+        UI.addOverlay(EASTER_EGG_8218_OVERLAY_ID, UiLayer.MODAL, new UiOverlay() {
+            @Override
+            public Actor createActor(final UiContext ctx) {
+                Table root = new Table(ctx.kit().skin());
+                root.setFillParent(true);
+                root.setTouchable(Touchable.enabled);
+                root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.55f)));
+                root.addListener(new ClickListener() {
+                    @Override public void clicked(InputEvent event, float x, float y) {
+                        close8218Window("backdrop");
+                    }
+                });
+                Table panel = ctx.kit().panel();
+                Label heading = ctx.kit().title(EASTER_EGG_8218_TEXT);
+                heading.setColor(ctx.theme().accent);
+                panel.add(heading).padBottom(16f).row();
+                panel.add(ctx.kit().button("OK", new Runnable() {
+                    @Override public void run() {
+                        close8218Window("OK");
+                    }
+                })).width(160f).height(46f).row();
+                root.add(panel).width(900f);
+                return root;
+            }
+        });
+    }
+
+    private static void close8218Window(String source) {
+        if (UI.overlays.containsKey(EASTER_EGG_8218_OVERLAY_ID)) {
+            logUi("8218 window closed (" + source + ")");
+        }
+        UI.removeOverlay(EASTER_EGG_8218_OVERLAY_ID);
     }
 
     public static void onFrame() {
@@ -145,7 +219,21 @@ public final class UiRuntime {
         ScreenId currentScreenId;
         int lastNativeViewId = Integer.MIN_VALUE;
         InputProcessor previousInput;
+        UiInputProcessor uiInput;
         InputMultiplexer installedMultiplexer;
+        boolean swallowNextTouchUp;
+        boolean inputReattachLogged;
+        int displayWidth = 1920;
+        int displayHeight = 1080;
+        int windowWidth;
+        int windowHeight;
+        boolean resolutionMismatch;
+        final int[] touchMapping = new int[8];
+        final boolean[] touchMappingLocked = new boolean[8];
+        int hoverMapping = 0;
+        Actor resolutionYesButton;
+        Actor resolutionNoButton;
+        int pendingResolutionChoice;
 
         // 0.8.5: key bindings, main-menu toolbar, mod settings, dialogs
         static final String TOOLBAR_OVERLAY_ID = "sheep.ui.main_menu_toolbar";
@@ -351,6 +439,7 @@ public final class UiRuntime {
                     public Actor createActor(final UiContext ctx) {
                         Table root = new Table(ctx.kit().skin());
                         root.setFillParent(true);
+                        root.setTouchable(Touchable.childrenOnly);
                         root.bottom().left().pad(24f);
                         Table panel = ctx.kit().panel();
                         panel.add(ctx.kit().mutedLabel("Sheep")).left().padBottom(4f).row();
@@ -514,6 +603,7 @@ public final class UiRuntime {
 
             Table root = new Table(ctx.kit().skin());
             root.setFillParent(true);
+            root.setTouchable(Touchable.childrenOnly);
             root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0.02f, 0.03f, 0.05f, 0.94f)));
             Table panel = ctx.kit().panel();
             panel.top().left();
@@ -953,7 +1043,259 @@ public final class UiRuntime {
         // Lifecycle
         // ------------------------------------------------------------------
 
+        private void detectDisplayResolution() {
+            windowWidth = Gdx.graphics.getWidth();
+            windowHeight = Gdx.graphics.getHeight();
+            if (Gdx.app != null
+                    && Gdx.app.getType() == com.badlogic.gdx.Application.ApplicationType.Android) {
+                // Android has no AWT toolkit and no desktop window/screen mismatch prompt.
+                displayWidth = windowWidth > 0 ? windowWidth : 1920;
+                displayHeight = windowHeight > 0 ? windowHeight : 1080;
+                resolutionMismatch = false;
+                logUi("resolution check: android window=" + windowWidth + "x" + windowHeight + " mismatch=false");
+                return;
+            }
+            int screenW = 0;
+            int screenH = 0;
+            try {
+                if (!java.awt.GraphicsEnvironment.isHeadless()) {
+                    java.awt.Dimension size = java.awt.Toolkit.getDefaultToolkit().getScreenSize();
+                    if (size != null) {
+                        screenW = size.width;
+                        screenH = size.height;
+                    }
+                }
+            } catch (Throwable ignored) {
+            }
+            if (screenW <= 0 || screenH <= 0) {
+                try {
+                    com.badlogic.gdx.Graphics.DisplayMode mode = Gdx.graphics.getDisplayMode();
+                    if (mode != null) {
+                        screenW = mode.width;
+                        screenH = mode.height;
+                    }
+                } catch (Throwable ignored) {
+                }
+            }
+            if (screenW <= 0 || screenH <= 0) {
+                screenW = 1920;
+                screenH = 1080;
+            }
+            displayWidth = screenW;
+            displayHeight = screenH;
+            resolutionMismatch = resolutionDiffers(windowWidth, windowHeight, screenW, screenH);
+            logUi("resolution check: window=" + windowWidth + "x" + windowHeight
+                    + " screen=" + screenW + "x" + screenH + " mismatch=" + resolutionMismatch);
+        }
+
+        /**
+         * Window managers report the client area (screen minus title bar/borders), so
+         * a full-screen-width window like 1920x1060 on a 1920x1080 screen is not a real
+         * resolution mismatch. Only larger differences are treated as mismatches.
+         */
+        private static boolean resolutionDiffers(int ww, int wh, int sw, int sh) {
+            if (ww == sw && wh == sh) {
+                return false;
+            }
+            if (Math.abs(ww - sw) <= 32 && Math.abs(wh - sh) <= 64) {
+                return false;
+            }
+            return true;
+        }
+
+        private void showResolutionPrompt() {
+            logUi("resolution prompt shown");
+            UI.addOverlay(RESOLUTION_PROMPT_OVERLAY_ID, UiLayer.MODAL, new UiOverlay() {
+                @Override
+                public Actor createActor(final UiContext ctx) {
+                    Table root = new Table(ctx.kit().skin());
+                    root.setFillParent(true);
+                    root.setTouchable(Touchable.enabled);
+                    root.setBackground(ctx.kit().skin().newDrawable("white", new Color(0f, 0f, 0f, 0.58f)));
+                    Table panel = ctx.kit().panel();
+                    Label heading = ctx.kit().title("分辨率提示");
+                    heading.setColor(ctx.theme().accent);
+                    panel.add(heading).padBottom(12f).row();
+                    panel.add(ctx.kit().label(RESOLUTION_PROMPT_TEXT)).padBottom(18f).row();
+                    Table buttons = new Table(ctx.kit().skin());
+                    TextButton yes = ctx.kit().button("是", new Runnable() {
+                        @Override public void run() {
+                            chooseResolution(1);
+                        }
+                    });
+                    TextButton no = ctx.kit().button("否", new Runnable() {
+                        @Override public void run() {
+                            chooseResolution(2);
+                        }
+                    });
+                    resolutionYesButton = yes;
+                    resolutionNoButton = no;
+                    buttons.add(yes).width(180f).height(46f).padRight(12f);
+                    buttons.add(no).width(180f).height(46f);
+                    panel.add(buttons).right().row();
+                    root.add(panel).width(820f);
+                    return root;
+                }
+            });
+        }
+
+        private void chooseResolution(int choice) {
+            if (!overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                return;
+            }
+            pendingResolutionChoice = 0;
+            resolutionYesButton = null;
+            resolutionNoButton = null;
+            UI.removeOverlay(RESOLUTION_PROMPT_OVERLAY_ID);
+            if (choice == 1) {
+                applyScreenResolution();
+            } else {
+                logUi("resolution prompt: keep current window resolution");
+            }
+        }
+
+        private Actor hitForMapping(int mapping, int screenX, int screenY) {
+            float[] p = stagePointForMapping(mapping, screenX, screenY);
+            return stage.hit(p[0], p[1], true);
+        }
+
+        private static boolean isDescendantOf(Actor hit, Actor ancestor) {
+            while (hit != null) {
+                if (hit == ancestor) {
+                    return true;
+                }
+                hit = hit.getParent();
+            }
+            return false;
+        }
+
+        private int resolutionChoiceAt(int mapping, int screenX, int screenY) {
+            Actor hit = hitForMapping(mapping, screenX, screenY);
+            if (resolutionYesButton != null && isDescendantOf(hit, resolutionYesButton)) {
+                return 1;
+            }
+            if (resolutionNoButton != null && isDescendantOf(hit, resolutionNoButton)) {
+                return 2;
+            }
+            return 0;
+        }
+
+        private static String hitName(Actor actor) {
+            if (actor == null) {
+                return "null";
+            }
+            return actor.getClass().getSimpleName();
+        }
+
+        boolean handleResolutionPointerDown(int screenX, int screenY, int button) {
+            if (!overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                return false;
+            }
+            if (button != 0) {
+                pendingResolutionChoice = 0;
+                return false;
+            }
+            for (int mapping : candidateMappings()) {
+                int choice = resolutionChoiceAt(mapping, screenX, screenY);
+                if (choice != 0) {
+                    pendingResolutionChoice = choice;
+                    logUi("resolution prompt: pointer down choice=" + (choice == 1 ? "yes" : "no")
+                            + " mapping=" + mapping);
+                    return true;
+                }
+            }
+            pendingResolutionChoice = 0;
+            return false;
+        }
+
+        boolean handleResolutionPointerUp(int button) {
+            if (!overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                pendingResolutionChoice = 0;
+                return false;
+            }
+            if (pendingResolutionChoice != 0) {
+                int choice = pendingResolutionChoice;
+                pendingResolutionChoice = 0;
+                if (button == 0) {
+                    chooseResolution(choice);
+                }
+                return true;
+            }
+            return false;
+        }
+
+        boolean handleResolutionKey(int keycode) {
+            if (!overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                return false;
+            }
+            if (keycode == Input.Keys.Y || keycode == Input.Keys.ENTER || keycode == Input.Keys.NUMPAD_ENTER) {
+                logUi("resolution prompt: key choice=yes");
+                chooseResolution(1);
+                return true;
+            }
+            if (keycode == Input.Keys.N || keycode == Input.Keys.ESCAPE) {
+                logUi("resolution prompt: key choice=no");
+                chooseResolution(2);
+                return true;
+            }
+            return false;
+        }
+
+        private void applyScreenResolution() {
+            final int targetW = displayWidth;
+            final int targetH = displayHeight;
+            boolean fullscreen = false;
+            try {
+                Class<?> desktop = Class.forName("aoc.kingdoms.lukasz.jakowski.setting.SettingsDesktop");
+                try {
+                    java.lang.reflect.Field fs = desktop.getDeclaredField("fullscreen");
+                    fs.setAccessible(true);
+                    fullscreen = fs.getBoolean(null);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    java.lang.reflect.Field w = desktop.getDeclaredField("iWidth");
+                    w.setAccessible(true);
+                    w.setInt(null, targetW);
+                    java.lang.reflect.Field h = desktop.getDeclaredField("iHeight");
+                    h.setAccessible(true);
+                    h.setInt(null, targetH);
+                } catch (Throwable ignored) {
+                }
+                try {
+                    desktop.getMethod("saveConfig").invoke(null);
+                } catch (Throwable ignored) {
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (fullscreen) {
+                    Gdx.graphics.setFullscreenMode(Gdx.graphics.getDisplayMode());
+                } else {
+                    Gdx.graphics.setWindowedMode(targetW, targetH);
+                }
+                windowWidth = Gdx.graphics.getWidth();
+                windowHeight = Gdx.graphics.getHeight();
+                resolutionMismatch = resolutionDiffers(windowWidth, windowHeight, displayWidth, displayHeight);
+                logUi("resolution prompt: applied " + targetW + "x" + targetH
+                        + " (window now " + windowWidth + "x" + windowHeight + ")");
+            } catch (Throwable t) {
+                logUiWarn("resolution prompt: failed to change window resolution: " + t.getMessage());
+            }
+        }
+
         private void init() {
+            detectDisplayResolution();
+            // Custom UI labels may contain Chinese (mod names, prompts, mod
+            // supplied text). Always default to the game's bundled CJK font
+            // instead of libGDX's Latin-only BitmapFont unless a mod explicitly
+            // configured UiTheme.fontPath before the first UI frame.
+            if (theme.fontPath == null || theme.fontPath.trim().isEmpty()) {
+                try {
+                    theme.useDefaultCjkFont(theme.fontSize > 0 ? theme.fontSize : 24);
+                } catch (Throwable ignored) {
+                }
+            }
             viewport = new FitViewport(LOGICAL_WIDTH, LOGICAL_HEIGHT);
             batch = new SpriteBatch();
             stage = new Stage(viewport, batch);
@@ -965,11 +1307,15 @@ public final class UiRuntime {
                 try {
                     font = FontManager.loadFont(theme.fontPath, theme.fontSize);
                     titleFont = FontManager.loadFont(theme.fontPath, Math.max(theme.fontSize + 8, Math.round(theme.fontSize * 1.6f)));
+                    logUi("ui font loaded: " + theme.fontPath + " (" + theme.fontSize + ")");
                 } catch (Throwable t) {
+                    logUiWarn("Custom font failed (" + theme.fontPath + "); falling back to default BitmapFont: " + t.getMessage());
                     Gdx.app.error("[sheep-ui]", "Custom font failed (" + theme.fontPath + "); falling back to default BitmapFont", t);
                     font = null;
                     titleFont = null;
                 }
+            } else {
+                logUiWarn("No UI font configured; falling back to Latin-only BitmapFont (CJK text may not render)");
             }
             if (font == null) {
                 font = new BitmapFont();
@@ -1072,12 +1418,16 @@ public final class UiRuntime {
             screenLayer = new Group();
             screenLayer.setSize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
             screenLayer.setTransform(false);
+            screenLayer.setTouchable(Touchable.childrenOnly);
             stage.addActor(screenLayer);
 
             for (UiLayer layer : UiLayer.values()) {
                 Group g = new Group();
                 g.setSize(LOGICAL_WIDTH, LOGICAL_HEIGHT);
                 g.setTransform(false);
+                // Full-screen layer groups must not become hit targets themselves;
+                // otherwise the topmost layer (DEBUG) swallows every click.
+                g.setTouchable(Touchable.childrenOnly);
                 layers.put(layer, g);
                 stage.addActor(g);
             }
@@ -1085,14 +1435,10 @@ public final class UiRuntime {
                 createEntry(e);
             }
 
-            previousInput = Gdx.input.getInputProcessor();
-            UiInputProcessor uiInput = new UiInputProcessor(stage, this);
-            if (previousInput != null) {
-                installedMultiplexer = new InputMultiplexer(uiInput, previousInput);
-                Gdx.input.setInputProcessor(installedMultiplexer);
-            } else {
-                Gdx.input.setInputProcessor(uiInput);
-            }
+            uiInput = new UiInputProcessor(stage, this);
+            installedMultiplexer = null;
+            previousInput = null;
+            ensureInputProcessor();
             initialized = true;
             bind("sheep.builtin.modManager", Input.Keys.F10, new Runnable() {
                 @Override public void run() { openModManager(); }
@@ -1110,6 +1456,12 @@ public final class UiRuntime {
             }
             if (!overlays.containsKey(TOOLBAR_OVERLAY_ID)) {
                 rebuildMenuToolbar();
+            }
+            if (resolutionMismatch) {
+                logUiWarn("Window resolution " + windowWidth + "x" + windowHeight
+                        + " does not match screen resolution " + displayWidth + "x" + displayHeight
+                        + "; UI input will try multiple coordinate mappings");
+                showResolutionPrompt();
             }
         }
 
@@ -1131,6 +1483,210 @@ public final class UiRuntime {
             return hasModal();
         }
 
+        /**
+         * The game (and input-wrapping mods) can call Gdx.input.setInputProcessor
+         * after UI init. Keep our input layer wrapped around whatever processor is
+         * currently active so UI buttons/keys continue to receive events.
+         */
+        private void ensureInputProcessor() {
+            try {
+                if (Gdx.input == null || uiInput == null) {
+                    return;
+                }
+                InputProcessor current = Gdx.input.getInputProcessor();
+                if (containsInputProcessor(current, uiInput)) {
+                    return;
+                }
+                previousInput = current;
+                if (current != null) {
+                    installedMultiplexer = new InputMultiplexer(uiInput, current);
+                    Gdx.input.setInputProcessor(installedMultiplexer);
+                } else {
+                    installedMultiplexer = null;
+                    Gdx.input.setInputProcessor(uiInput);
+                }
+                if (initialized && !inputReattachLogged) {
+                    inputReattachLogged = true;
+                    logUi("InputProcessor reattached after being replaced by game/mod");
+                }
+            } catch (Throwable ignored) {
+                // Never break rendering because input reattachment failed.
+            }
+        }
+
+        private boolean hasActionableHit(float stageX, float stageY) {
+            try {
+                Actor hit = stage.hit(stageX, stageY, true);
+                while (hit != null) {
+                    if (hit.getListeners().size > 0) {
+                        return true;
+                    }
+                    hit = hit.getParent();
+                }
+            } catch (Throwable ignored) {
+            }
+            return false;
+        }
+
+        private int[] candidateMappings() {
+            // 0 = normal FitViewport unproject; 1 = treat input as screen-resolution pixels
+            // (top-left) and scale into the 1920x1080 UI world; 2 = raw 1920x1080 logical.
+            return resolutionMismatch ? new int[]{1, 0, 2} : new int[]{0, 1, 2};
+        }
+
+        private float[] stagePointForMapping(int mapping, int screenX, int screenY) {
+            if (mapping == 1) {
+                float sx = (float) screenX / Math.max(1, displayWidth) * LOGICAL_WIDTH;
+                float sy = LOGICAL_HEIGHT - (float) screenY / Math.max(1, displayHeight) * LOGICAL_HEIGHT;
+                return new float[]{sx, sy};
+            }
+            if (mapping == 2) {
+                return new float[]{screenX, LOGICAL_HEIGHT - screenY};
+            }
+            Vector2 normal = stage.screenToStageCoordinates(new Vector2(screenX, screenY));
+            return new float[]{normal.x, normal.y};
+        }
+
+        private float[] inputPointForMapping(int mapping, int screenX, int screenY) {
+            if (mapping == 0) {
+                return new float[]{screenX, screenY};
+            }
+            float[] stagePoint = stagePointForMapping(mapping, screenX, screenY);
+            Vector2 projected = stage.stageToScreenCoordinates(new Vector2(stagePoint[0], stagePoint[1]));
+            return new float[]{projected.x, projected.y};
+        }
+
+        private boolean isActionableMapping(int mapping, int screenX, int screenY) {
+            float[] p = stagePointForMapping(mapping, screenX, screenY);
+            return hasActionableHit(p[0], p[1]);
+        }
+
+        private int pickMapping(int screenX, int screenY, int preferred) {
+            int[] candidates = candidateMappings();
+            if (preferred >= 0 && preferred <= 2) {
+                if (isActionableMapping(preferred, screenX, screenY)) {
+                    return preferred;
+                }
+                for (int candidate : candidates) {
+                    if (candidate != preferred && isActionableMapping(candidate, screenX, screenY)) {
+                        return candidate;
+                    }
+                }
+                return preferred;
+            }
+            for (int candidate : candidates) {
+                if (isActionableMapping(candidate, screenX, screenY)) {
+                    return candidate;
+                }
+            }
+            return candidates[0];
+        }
+
+        /**
+         * Resolve input coordinates for this event by trying every candidate mapping,
+         * not just the FitViewport one. The pointer's mapping is sticky across
+         * down/drag/up so a click sequence stays consistent.
+         */
+        float[] mapTouchPoint(int screenX, int screenY, int pointer, boolean down) {
+            boolean validPointer = pointer >= 0 && pointer < touchMapping.length;
+            int previous = validPointer ? touchMapping[pointer] : 0;
+            int mapping;
+            if (down) {
+                mapping = pickMapping(screenX, screenY, -1);
+                if (validPointer) {
+                    touchMapping[pointer] = mapping;
+                    touchMappingLocked[pointer] = true;
+                }
+            } else if (validPointer && touchMappingLocked[pointer]) {
+                // Keep the same coordinate mapping for the whole down/drag/up gesture.
+                mapping = touchMapping[pointer];
+            } else {
+                mapping = pickMapping(screenX, screenY, previous);
+                if (validPointer) {
+                    touchMapping[pointer] = mapping;
+                }
+            }
+            if (down) {
+                float[] stagePoint = stagePointForMapping(mapping, screenX, screenY);
+                String hits = "";
+                for (int candidate : candidateMappings()) {
+                    hits += (hits.isEmpty() ? "" : ",") + candidate + ":" + hitName(hitForMapping(candidate, screenX, screenY));
+                }
+                logUi("touchDown screen=(" + screenX + "," + screenY + ") window="
+                        + windowWidth + "x" + windowHeight + " screen=" + displayWidth + "x" + displayHeight
+                        + " mismatch=" + resolutionMismatch + " viewport="
+                        + stage.getViewport().getScreenWidth() + "x" + stage.getViewport().getScreenHeight()
+                        + " mapping=" + mapping + " stage=(" + stagePoint[0] + "," + stagePoint[1] + ")"
+                        + " hits=[" + hits + "] modal=" + hasModal());
+            }
+            return inputPointForMapping(mapping, screenX, screenY);
+        }
+
+        float[] mapHoverPoint(int screenX, int screenY) {
+            int mapping = pickMapping(screenX, screenY, hoverMapping);
+            hoverMapping = mapping;
+            return inputPointForMapping(mapping, screenX, screenY);
+        }
+
+        boolean handleEasterEggPointerDown(int button) {
+            if (overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                swallowNextTouchUp = false;
+                return false;
+            }
+            if (button == 0 && overlays.containsKey(EASTER_EGG_8218_OVERLAY_ID)) {
+                swallowNextTouchUp = true;
+                return true;
+            }
+            return swallowNextTouchUp;
+        }
+
+        boolean handleEasterEggPointerUp(int button) {
+            if (overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                swallowNextTouchUp = false;
+                return false;
+            }
+            if (swallowNextTouchUp) {
+                swallowNextTouchUp = false;
+                if (button == 0) {
+                    close8218Window("pointer");
+                }
+                return true;
+            }
+            return false;
+        }
+
+        boolean handleEasterEggKey(int keycode) {
+            if (overlays.containsKey(RESOLUTION_PROMPT_OVERLAY_ID)) {
+                return false;
+            }
+            if (!overlays.containsKey(EASTER_EGG_8218_OVERLAY_ID)) {
+                return false;
+            }
+            if (keycode == Input.Keys.ESCAPE || keycode == Input.Keys.ENTER
+                    || keycode == Input.Keys.NUMPAD_ENTER || keycode == Input.Keys.SPACE) {
+                close8218Window("key");
+                return true;
+            }
+            return false;
+        }
+
+        private static boolean containsInputProcessor(InputProcessor root, InputProcessor wanted) {
+            if (root == null) {
+                return false;
+            }
+            if (root == wanted) {
+                return true;
+            }
+            if (root instanceof InputMultiplexer) {
+                for (InputProcessor child : ((InputMultiplexer) root).getProcessors()) {
+                    if (containsInputProcessor(child, wanted)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        }
+
         void frame() {
             if (!gameReady) {
                 return;
@@ -1147,6 +1703,7 @@ public final class UiRuntime {
                     return;
                 }
             }
+            ensureInputProcessor();
             float delta = Math.min(Gdx.graphics.getDeltaTime(), 0.1f);
             viewport.update(Gdx.graphics.getWidth(), Gdx.graphics.getHeight(), true);
             float w = viewport.getWorldWidth();
@@ -1194,9 +1751,9 @@ public final class UiRuntime {
                 }
             }
             try {
-                if (Gdx.input != null && previousInput != null) {
+                if (Gdx.input != null) {
                     InputProcessor current = Gdx.input.getInputProcessor();
-                    if (current == installedMultiplexer) {
+                    if (current == installedMultiplexer || current == uiInput) {
                         Gdx.input.setInputProcessor(previousInput);
                     }
                 }
@@ -1239,6 +1796,8 @@ public final class UiRuntime {
 
         @Override
         public boolean keyDown(int keycode) {
+            if (ui.handleResolutionKey(keycode)) return true;
+            if (ui.handleEasterEggKey(keycode)) return true;
             if (stage.keyDown(keycode)) return true;
             if (ui.dispatchKey(keycode)) return true;
             return ui.capturesAllInputNow();
@@ -1256,27 +1815,45 @@ public final class UiRuntime {
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
-            return stage.touchDown(screenX, screenY, pointer, button) || ui.capturesAllInputNow();
+            if (ui.handleResolutionPointerDown(screenX, screenY, button)) return true;
+            if (ui.handleEasterEggPointerDown(button)) return true;
+            float[] p = ui.mapTouchPoint(screenX, screenY, pointer, true);
+            return stage.touchDown(Math.round(p[0]), Math.round(p[1]), pointer, button) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean touchUp(int screenX, int screenY, int pointer, int button) {
-            return stage.touchUp(screenX, screenY, pointer, button) || ui.capturesAllInputNow();
+            if (ui.handleResolutionPointerUp(button)) return true;
+            if (ui.handleEasterEggPointerUp(button)) return true;
+            float[] p = ui.mapTouchPoint(screenX, screenY, pointer, false);
+            if (pointer >= 0 && pointer < ui.touchMapping.length) {
+                ui.touchMapping[pointer] = 0;
+                ui.touchMappingLocked[pointer] = false;
+            }
+            return stage.touchUp(Math.round(p[0]), Math.round(p[1]), pointer, button) || ui.capturesAllInputNow();
         }
 
         // Not present on libGDX 1.10 InputProcessor, but still overrides the default method on 1.12+/1.13.
         public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
+            ui.swallowNextTouchUp = false;
+            ui.pendingResolutionChoice = 0;
+            for (int i = 0; i < ui.touchMapping.length; i++) {
+                ui.touchMapping[i] = 0;
+                ui.touchMappingLocked[i] = false;
+            }
             return ui.capturesAllInputNow();
         }
 
         @Override
         public boolean touchDragged(int screenX, int screenY, int pointer) {
-            return stage.touchDragged(screenX, screenY, pointer) || ui.capturesAllInputNow();
+            float[] p = ui.mapTouchPoint(screenX, screenY, pointer, false);
+            return stage.touchDragged(Math.round(p[0]), Math.round(p[1]), pointer) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean mouseMoved(int screenX, int screenY) {
-            return stage.mouseMoved(screenX, screenY) || ui.capturesAllInputNow();
+            float[] p = ui.mapHoverPoint(screenX, screenY);
+            return stage.mouseMoved(Math.round(p[0]), Math.round(p[1])) || ui.capturesAllInputNow();
         }
 
         @Override

@@ -264,6 +264,10 @@ class OverlayEngineTest {
 
         // 'lang/' itself is not exposed as an overlay root.
         assertNull(overlay.resolve("lang/default.properties"));
+        // libGDX I18NBundle asks an extension-less base handle (".../Bundle") for siblings such
+        // as Bundle_cn_sp.properties; that base path must be wrapped when any locale sibling is overlaid.
+        assertTrue(overlay.affects("game/languages/Bundle"));
+        assertFalse(overlay.affects("game/languages/Other"));
         log.close();
     }
 

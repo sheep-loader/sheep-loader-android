@@ -22,6 +22,19 @@ class SemVerTest {
     }
 
     @Test
+    void comparesVersionComponentsNumerically() {
+        SemVer.Version v093 = SemVer.Version.parse("0.9.3");
+        SemVer.Version v099114514 = SemVer.Version.parse("0.9.114514");
+        SemVer.Version v0101 = SemVer.Version.parse("0.10.1");
+        assertTrue(v093.compareTo(v099114514) < 0);
+        assertTrue(v099114514.compareTo(v093) > 0);
+        assertTrue(v099114514.compareTo(v0101) < 0);
+        assertTrue(v0101.compareTo(v099114514) > 0);
+        assertTrue(SemVer.satisfies("0.9.114514", "^0.9.3"));
+        assertFalse(SemVer.satisfies("0.10.1", "^0.9.3"));
+    }
+
+    @Test
     void rejectsInvalidVersions() {
         assertFalse(SemVer.satisfies("abc", "*"));
     }

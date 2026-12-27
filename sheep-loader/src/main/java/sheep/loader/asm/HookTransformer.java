@@ -627,7 +627,7 @@ public final class HookTransformer implements ClassFileTransformer {
                     }
                 };
                 return cancellableGuard(resultHook, access, DIPLOMACY_MANAGER, descriptor,
-                        "onDeclareWarBefore", "(IIZLjava/util/List;Z)Z", true);
+                        "onDeclareWarBefore", "(IIZLjava/lang/Object;Z)Z", true);
             }
             if ("whitePeace".equals(name) && "(Ljava/lang/String;)Z".equals(descriptor)) {
                 addHook(name, descriptor, "onPeaceResult");
