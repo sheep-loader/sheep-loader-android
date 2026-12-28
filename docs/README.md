@@ -2,7 +2,7 @@
 
 | 文档 | 内容 |
 |---|---|
-| [MOBILE.md](MOBILE.md) | 安卓端完整指南：APK 兼容性检查、改包/重签名、公共 Mod 目录、DEX 代码 Mod、Hook 列表、平台限制与真机排错 |
+| [MOBILE.md](MOBILE.md) | 安卓端完整指南：APK 兼容性检查、改包/重签名、Termux 本地改包、公共 Mod 目录、DEX 代码 Mod、Hook 列表、平台限制与真机排错 |
 | [USAGE.md](USAGE.md) | 发布包结构、PC 共享基线安装/启动、命令行、Android 快速命令、安全模式、更新检查、Mod 开发/分发命令、故障排查 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 加载器/API 与手机运行时实现范围、平台边界、共享核心、已知限制 |
 | [BUILDING.md](BUILDING.md) | 从源码构建（含 Android SDK/d8/DEX）、打包、模块说明、`runtime-libs/` 获取方式、发布包校验 |
@@ -22,4 +22,5 @@
 
 - 离线 API 函数表：`../site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）
 - 贡献与核心改动要求：[CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CONTRIBUTING.md)
+- 贡献者许可协议（CLA）：[CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md)
 - 许可证：`../LICENSE`、`../LICENSE-CLOSED-SOURCE.md`

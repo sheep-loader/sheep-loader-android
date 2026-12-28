@@ -65,14 +65,14 @@
 ## 3. 已知限制（0.9.3）
 
 - 事件系统已覆盖生命周期、时间/经济、外交、建造、招兵、移动、军队、省份归属/控制、科技、贷款、战斗起止、围城状态/进度、法案、事件决策、AI 与和平条约；更细的战斗内部过程、部分 AI 决策和事件选项结果尚需额外 Hook/适配。
-- 自定义 UI 未设置 `UiTheme.fontPath` 时默认加载游戏自带 CJK 字体（`game/fonts/NotoSansCJKkr-Regular.otf`，回退 `DOSGothic.ttf`），中文可正常显示；也可用 `ui.theme().useDefaultCjkFont(26)` / `useFont(path, size)` 指定其他字体或字号。0.9.3 未完成全部实机/真机交互验证。
+- 自定义 UI 未设置 `UiTheme.fontPath` 时默认加载游戏自带 CJK 字体（`game/fonts/NotoSansCJKkr-Regular.otf`，回退 `DOSGothic.ttf`），中文可正常显示；也可用 `ui.theme().useDefaultCjkFont(26)` / `useFont(path, size)` 指定其他字体或字号。0.9.3 的字体渲染与新增 UI 交互已纳入作者及多名测试者的长时间实机验证；更细的分辨率/界面组合仍可按 [TESTING.md](TESTING.md) 清单回归。
 - 原版 UI 桥接仍是反射适配：`NativeMenu.add/remove` 等直接修改列表，应通过 `NativeUi.enqueue` 在主线程帧边界执行；`ScreenIds` 已映射 Steam 全部 165 个视图字段，旧 2024 构建缺失的新字段运行时会自动忽略。
-- 核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射；0.9.0 起新增功能（自测/恢复、热重载、声明式规则、沙箱、便携启动、安装/签名工具、手机 GUI）与 0.9.2/0.9.3 新增 UI/彩蛋/分辨率提示尚未完成全部实机/真机回归，若某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。`GameContractTest` 会在构建期检查三个支持构建的反射目标。
+- 核心 Hook 与 `Actions` 依赖游戏方法签名/字段反射；0.9.0 起新增功能（自测/恢复、热重载、声明式规则、沙箱、便携启动、安装/签名工具、手机 GUI）与 0.9.2/0.9.3 新增 UI/彩蛋/分辨率提示已由作者本人与多名受邀测试者完成长时间实机测试（未发现问题）；若特定环境某项失败应查看 `latest.log` 的 Hook/监听器错误，并用安全模式或 `SHEEP_DISABLE_MODS` 隔离。`GameContractTest` 会在构建期检查三个支持构建的反射目标。
 - Mixin/入口类初始化失败会中止带 mod 启动（有意设计，避免 Mixin 半应用）；数据/解析级错误仍按 mod 隔离禁用。
 - 已内置 2024-10-21 / 2024-10-25（`aoh3.exe`）与 2026-12-19 Steam `game.jar` 三个精确适配器；其他新版可用 `gen-adapter` 自动适配。Mixin 直接依赖游戏内部类名/方法，游戏更新后若签名变化需重新适配。
 - 热重载仅覆盖数据/语言 overlay、脚本与声明式规则；Java 类字节码、Mixin 与 Android DEX 代码类热替换仍需重启游戏/重新启动应用。
 - `install-mod`/`registry-install` 仅做单包安装与 optional sha256 校验，不自动解析依赖树；`import-workshop` 只导入含 sheep `mod.json` 的 Workshop 项，官方 `mod.txt` 项由游戏/Steam 原生管理。
 - PC 端不提供原生 Linux 版或 macOS 入口；Linux 通过 Wine 运行 Windows 版游戏（`portable` 同样依赖 Wine）。
-- **Android 端限制**：仅验证过 v1.035 的 APK，其他版本若类/方法签名变化需 `info` 确认并可能拒绝；启用 PairIP 的 APK 会被拒绝（不绕过 Google 许可）；手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本（`scripts`/`scriptSandbox`）、ASM 原生按钮注入、`EconomyIncomeEvent` 桌面 Mixin 与可取消事件完整接入（详见 [PLATFORMS.md](PLATFORMS.md)）；运行时为固定 33 个 DEX Hook 包装点，新增 Hook 需要更新运行时 DEX 并重新修改 APK；公共目录依赖“所有文件访问”权限；DEX 运行时与改包流程尚未真机回归，真机测试清单见 [TESTING.md](TESTING.md)。桌面版本号 `versionCode = 903` 由共享 `Adapter` 提供，手机端工具/运行时随仓库一同标记为 0.9.3。
+- **Android 端限制**：仅验证过 v1.035 的 APK，其他版本若类/方法签名变化需 `info` 确认并可能拒绝；启用 PairIP 的 APK 会被拒绝（不绕过 Google 许可）；手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本（`scripts`/`scriptSandbox`）、ASM 原生按钮注入、`EconomyIncomeEvent` 桌面 Mixin 与可取消事件完整接入（详见 [PLATFORMS.md](PLATFORMS.md)）；运行时为固定 33 个 DEX Hook 包装点，新增 Hook 需要更新运行时 DEX 并重新修改 APK；公共目录依赖“所有文件访问”权限；DEX 运行时与改包流程已由作者与多名测试者完成长时间真机验证，未发现问题；真机测试清单见 [TESTING.md](TESTING.md)。桌面版本号 `versionCode = 903` 由共享 `Adapter` 提供，手机端工具/运行时随仓库一同标记为 0.9.3。
 
 ---

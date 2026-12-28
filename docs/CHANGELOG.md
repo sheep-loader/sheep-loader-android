@@ -12,6 +12,11 @@
 
 - **Android baseline sync**: `sheep-loader-android` shared modules (`sheep-core`, `sheep-loader`, `sheep-api`, `sheep-installer`), adapters, examples, current-version docs and the generated API site synced to the PC **0.9.3** baseline (UI input/CJK font/declareWar fixes, 8218 modal, `versionCode = 903` numeric update comparison); `sheep-mobile-*` modules, the mobile GUI tab and `docs/MOBILE.md` remain Android-specific, and the README/docs split follows the new docs layout.
 
+### 0.9.3 文档与验证记录（2026-12-28）
+- **实机验证**：项目作者本人与多名受邀测试者完成长时间实机运行验证（覆盖 PC 启动/运行与 Android 改包/运行），未发现问题；同步更新 `README.md`、`docs/PLATFORMS.md`、`docs/TESTING.md`、`docs/ARCHITECTURE.md`、`docs/API.md` 中的实机状态，并重新生成 `site/sheep-api/` 平台矩阵。
+- **Termux 本地改包文档**：`README.md` 增加入口，`docs/MOBILE.md` 新增 OpenJDK 17 + `termux-setup-storage` 下运行 `info`/`patch --dry-run`/`patch`、临时目录/内存/磁盘/keystore 备份与 `termux-open` 安装说明。
+- **贡献者许可协议（CLA）**：新增 `CLA.md`（v1.0，2026-12-28 生效），并更新 `CONTRIBUTING.md`、`LICENSE-CLOSED-SOURCE.md`、`README.md` 与 `docs/README.md`：贡献者保留贡献版权，同时授权项目方将贡献按 GPL-3.0-or-later 与 Sheep Authorized Closed-Source License 双许可使用和分发（含向闭源被许可方再许可）；CLA 生效前已提交的贡献不自动追溯。
+
 ## 0.9.2 — metadata-triggered 8218 easter egg
 - Added a hidden metadata-triggered easter egg: when an active mod's manifest has name `8218` and a truthy `rainfall` flag (`"rainfall": true`, nested `metadata.rainfall`, or a literal `rainfall=true` value), a centered modal window showing `8218` opens once after `GameReady`; the flag is carried through `ModInfo`, and disabled/safe-mode mods or other names do not trigger it.
 - Version metadata synced to **0.9.2** across `pom.xml`, loader/API/installer constants, adapters' `loaderApi`, examples, current-version docs, packaging scripts and the generated function-table site.

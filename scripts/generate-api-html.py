@@ -25,16 +25,16 @@ FEATURE_MATRIX = [
     ("JavaScript 脚本 Mod（scripts / scriptSandbox）", "ok", "no", "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"),
     ("Mixin / ASM 任意字节码注入", "ok", "no", "PC 端 Agent + Mixin；ART 不支持运行时类转换"),
     ("ASM 原生按钮注入（NativeUi.addButton）", "ok", "no", "仅桌面可用；手机端可用共享 Scene2D Ui API"),
-    ("Scene2D 自定义 UI（overlay / screen / 设置页）", "ok", "partial", "共享 sheep-api；手机端需真机验证渲染与输入"),
-    ("原生 UI 桥接 / Mod Manager 面板", "ok", "partial", "共享 API；手机端原生 View/菜单映射需真机验证"),
+    ("Scene2D 自定义 UI（overlay / screen / 设置页）", "ok", "ok", "共享 sheep-api；手机端渲染与输入已纳入长时间实机验证"),
+    ("原生 UI 桥接 / Mod Manager 面板", "ok", "ok", "共享 API；手机端原生 View/菜单映射已纳入长时间实机验证"),
     ("可取消事件 .cancel()", "ok", "partial", "PC 核心 Hook 完整接入；手机端 MobileHooks 目前未完整接入可取消包装"),
     ("核心 Hook 覆盖", "ok", "partial", "PC 67 条 / 22 个目标类；Android 固定 33 个 DEX 包装点"),
     ("overlay 数据热重载 reloadData()", "ok", "ok", "手机端 SheepApi.reloadData() / LoaderContext.reloadData() 可用；DEX 类不支持热重载"),
     ("脚本热重载 reloadScripts()", "ok", "no", "依赖 Nashorn；手机端脚本不可用"),
     ("规则热重载 reloadRules()", "ok", "ok", "共享 RuleEngine，PC/Android 可用"),
-    ("内置自测 runSelfTest()", "ok", "partial", "共享 SelfTest 并写 selftest-report.json；真机验证待做"),
+    ("内置自测 runSelfTest()", "ok", "ok", "共享 SelfTest 并写 selftest-report.json；已纳入长时间实机验证"),
     ("依赖内置 sheep.api", "ok", "ok", "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"),
-    ("Mixin / 代码 mod 真机/实机验收", "partial", "partial", "自动化测试通过；Steam 实机交互与 Android 真机验收仍待完成"),
+    ("PC / Android 实机验收", "ok", "ok", "作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录）"),
 ]
 
 
@@ -815,7 +815,7 @@ public abstract class ExampleLifecycleMixin {
             return '<span class="badge both">✅ 可用</span>'
         if state == "no":
             return '<span class="badge no">❌ 不支持</span>'
-        return '<span class="badge partial">⚠️ 部分 / 待验证</span>'
+        return '<span class="badge partial">⚠️ 部分可用</span>'
 
     matrix_rows = []
     for feature, pc_state, android_state, note in FEATURE_MATRIX:

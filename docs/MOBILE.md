@@ -148,16 +148,16 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 脚本 Mod（`scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
 | Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换 |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
-| Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ⚠️ | 共享 API；手机端需真机验证渲染与输入 |
-| 原生 UI 桥接 / Mod Manager 面板 | ✅ | ⚠️ | 共享 API；手机端原生 View 映射需真机验证 |
+| Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ✅ | 共享 API；手机端渲染与输入已纳入长时间实机验证 |
+| 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
 | 可取消事件 `.cancel()` | ✅ | ⚠️ | 手机端 `MobileHooks` 目前未完整接入可取消包装 |
 | 核心 Hook 覆盖 | ✅ 67 条 / 22 类 | ⚠️ 固定 33 个 DEX 包装点 | 新增 Hook 需重新打 APK / 更新运行时 DEX |
 | overlay 数据热重载 `reloadData()` | ✅ | ✅ | 手机端可用；DEX 类不支持热重载 |
 | 脚本热重载 `reloadScripts()` | ✅ | ❌ | 依赖 Nashorn |
 | 规则热重载 `reloadRules()` | ✅ | ✅ | 共享 `RuleEngine` |
-| 内置自测 `runSelfTest()` | ✅ | ⚠️ | 共享 `SelfTest`；真机验证待做 |
+| 内置自测 `runSelfTest()` | ✅ | ✅ | 共享 `SelfTest`；已纳入长时间实机验证 |
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `dependencies.sheep.api` |
-| Steam 实机 / Android 真机验收 | ⚠️ 待手动验收 | ⚠️ 待真机验收 | 自动化测试通过，但未覆盖所有交互 |
+| PC / Android 实机验收 | ✅ 已实机验证 | ✅ 已实机验证 | 作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录） |
 
 **不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
@@ -206,10 +206,68 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
 
 ---
 
-## 5. 已知限制与风险
+## 5. 在 Termux 中改包（手机本地，可选）
+
+不一定需要电脑：`sheep-mobile-patcher.jar` 是自包含 fat jar，已内嵌 dexlib2/baksmali/smali、apksig 与 R8/D8，**不需要 root、Android SDK、d8 或 apksigner**。只要 Termux 有 OpenJDK 11+（推荐 **OpenJDK 17**，已验证）和 `keytool` 即可。
+
+### 5.1 安装依赖与准备目录
+
+```bash
+pkg update && pkg upgrade
+pkg install openjdk-17          # 若源里没有，pkg search openjdk 选择 17/21
+which java keytool
+termux-setup-storage
+mkdir -p "$HOME/sheep" "$HOME/tmp"
+cp ~/storage/downloads/sheep-mobile-patcher.jar "$HOME/sheep/"
+cd "$HOME/sheep"
+```
+
+- `info`、`patch --dry-run` 与 `pack-mod` 已在桌面以 Java 17 + `-Djava.awt.headless=true -Xmx1g` 验证；完整改包流程需按手机剩余内存/存储执行。
+- Termux 纯 CLI 环境不使用 `gui`；加 `-Djava.awt.headless=true` 避免尝试打开 Swing。
+- 输入 APK 放到 Termux 可读位置（例如 `~/storage/downloads/aoh3-anz.apk`，或先 `cp` 到 `$HOME`）。
+
+### 5.2 检查、dry-run 与改包
+
+```bash
+INPUT=~/storage/downloads/aoh3-anz.apk
+
+java -Djava.awt.headless=true -Xmx1g \
+  -jar sheep-mobile-patcher.jar info "$INPUT"
+
+java -Djava.awt.headless=true -Xmx1g \
+  -jar sheep-mobile-patcher.jar patch "$INPUT" --dry-run
+
+java -Djava.awt.headless=true -Xmx1g \
+  -Djava.io.tmpdir="$HOME/tmp" \
+  -jar sheep-mobile-patcher.jar patch "$INPUT" \
+  -o "$HOME/tmp/aoh3-sheep.apk"
+```
+
+- `info` 必须显示 `PairIP: neutralized`、`hooks: 33/33 found`、`already patched: false`，否则 patcher 会拒绝继续。
+- 原 APK 永远不会被修改，输出路径必须与输入不同。
+- 完成后把输出复制到共享存储并用系统安装器打开：
+
+```bash
+cp "$HOME/tmp/aoh3-sheep.apk" ~/storage/downloads/
+termux-open ~/storage/downloads/aoh3-sheep.apk
+```
+
+安装前需卸载旧版并备份存档（签名密钥不同，不能覆盖安装）；首次启动按提示开启“所有文件访问权限”。
+
+### 5.3 存储、内存与签名注意
+
+- **磁盘空间**：输入 APK 约 742MB，输出约 739MB；改包期间还会产生 unsigned APK 与 smali 临时文件，建议 Termux 私有目录（`$HOME`）和共享存储合计留出 **至少 3GB 空闲**。`-Djava.io.tmpdir="$HOME/tmp"` 放在 Termux 私有目录，不要放到 `/sdcard`（FUSE 权限/性能较差）。
+- **内存**：先试 `-Xmx1g`；如果出现 `OutOfMemoryError`，在手机内存允许时改为 `-Xmx1536m` 或 `-Xmx2g`，避免设置过大被 Android 后台查杀。
+- **签名密钥**：默认会通过 `keytool` 在 `$HOME/.sheep/mobile/keystore.p12` 生成密钥及 `keystore.properties`；**务必备份这两个文件**，否则以后无法覆盖安装同一工具生成的更新包。也可把桌面的 keystore 复制过来，或通过 `--ks`/`--ks-pass`/`--key-alias` 指定。
+- **安装要求**：v2 重签名方案需要 Android 8.0+；默认密钥与原版不同，必须先卸载旧版并备份应用内存档。
+- 完整改包在 Termux 中的耗时取决于手机 CPU/存储（APK 约 742MB）；若失败请保留 `latest.log` 或错误输出并确认 `info` 预检通过。
+
+---
+
+## 6. 已知限制与风险
 
 - 输入 APK 仅验证过 v1.035（玄星汉化/ANZ 改版内层 APK）；新版游戏如类/方法签名变化，`info` 会列出缺失 Hook。
-- DEX 包装方法由 baksmali/smali 重写；单元与离线校验覆盖了模板和真实 APK 的重新反汇编，但**尚未在真机运行**；首个真机版本若出现 ART 校验错误请反馈 `latest.log`。
+- DEX 包装方法由 baksmali/smali 重写；单元与离线校验覆盖了模板和真实 APK 的重新反汇编，并已由作者与多名测试者完成长时间真机验证（未发现问题）；如特定设备出现 ART 校验错误请反馈 `latest.log`。
 - 运行时 DEX 为单 DEX（约 0.37 MB），通过 `classesN.dex` 追加，不改变原 `classes.dex` 的方法数上限之外的约束。
 - 重签名默认使用工具自有密钥（`~/.sheep/mobile/keystore.p12`）；请保留该文件与 `keystore.properties`，否则无法覆盖安装以后用同一工具生成的更新版。
 - 公共目录方案依赖“所有文件访问”权限；Android 11+ 用户必须在系统设置中手动开启一次。若使用 `--mod-dir` 指向其它公共路径，同样需要该权限。

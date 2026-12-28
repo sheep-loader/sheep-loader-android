@@ -2,13 +2,13 @@
   "meta": {
     "name": "Sheep API Function Reference",
     "version": "0.9.3",
-    "generatedAt": "2026-12-27 18:30",
+    "generatedAt": "2026-12-28 01:48",
     "platforms": [
       "PC",
       "Android"
     ],
     "source": "sheep-loader site generator",
-    "sourceCommit": "7b4b497904d63996f20f7a2056ab66aa839de1c8"
+    "sourceCommit": "63fadbf52d4fdb6b64bfce09b0ab1aadcc015c02"
   },
   "builds": [
     {
@@ -85,14 +85,14 @@
     {
       "feature": "Scene2D 自定义 UI（overlay / screen / 设置页）",
       "pc": "ok",
-      "android": "partial",
-      "note": "共享 sheep-api；手机端需真机验证渲染与输入"
+      "android": "ok",
+      "note": "共享 sheep-api；手机端渲染与输入已纳入长时间实机验证"
     },
     {
       "feature": "原生 UI 桥接 / Mod Manager 面板",
       "pc": "ok",
-      "android": "partial",
-      "note": "共享 API；手机端原生 View/菜单映射需真机验证"
+      "android": "ok",
+      "note": "共享 API；手机端原生 View/菜单映射已纳入长时间实机验证"
     },
     {
       "feature": "可取消事件 .cancel()",
@@ -127,8 +127,8 @@
     {
       "feature": "内置自测 runSelfTest()",
       "pc": "ok",
-      "android": "partial",
-      "note": "共享 SelfTest 并写 selftest-report.json；真机验证待做"
+      "android": "ok",
+      "note": "共享 SelfTest 并写 selftest-report.json；已纳入长时间实机验证"
     },
     {
       "feature": "依赖内置 sheep.api",
@@ -137,10 +137,10 @@
       "note": "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"
     },
     {
-      "feature": "Mixin / 代码 mod 真机/实机验收",
-      "pc": "partial",
-      "android": "partial",
-      "note": "自动化测试通过；Steam 实机交互与 Android 真机验收仍待完成"
+      "feature": "PC / Android 实机验收",
+      "pc": "ok",
+      "android": "ok",
+      "note": "作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录）"
     }
   ],
   "hooksMeta": {

@@ -10,6 +10,7 @@
 - **Android Mod 目录**：`/storage/emulated/0/sheep-mod/`
 - **PC Mod 目录**：`sheep-mod/`
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
+- **实机验证**：0.9.3 已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
@@ -32,7 +33,7 @@
 
 ### Android APK
 
-已针对 Age of History 3（`age.of.history3.lukasz.jakowski`，v1.035）验证；要求 APK 的 PairIP 完整性校验已停用，`info <apk>` 会列出 Hook 命中与缺失项。
+已针对 Age of History 3（`age.of.history3.lukasz.jakowski`，v1.035）验证；0.9.3 已由作者本人与多名测试者完成长时间实机运行验证（改包、安装、启动与 Mod 运行未发现问题）。要求 APK 的 PairIP 完整性校验已停用，`info <apk>` 会列出 Hook 命中与缺失项。
 
 ## 快速开始
 
@@ -55,6 +56,17 @@
    ```
 
 3. 完整步骤（签名密钥、Hook 列表、手机日志、限制）见 [docs/MOBILE.md](docs/MOBILE.md)。
+
+   **Termux 本地改包（无电脑时可选）**：patcher 是自包含 fat jar，无需 Android SDK/d8/apksigner；在 Termux 安装 OpenJDK 17 后可直接运行：
+
+   ```bash
+   pkg install openjdk-17
+   termux-setup-storage
+   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar info game.apk
+   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
+   ```
+
+   临时目录/内存/磁盘要求、keystore 备份与 `termux-open` 安装步骤见 [docs/MOBILE.md](docs/MOBILE.md) 的 Termux 章节。
 
 ### Windows（PC 共享基线）
 
@@ -129,7 +141,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
 
 | 文档 | 内容 |
 |---|---|
-| [docs/MOBILE.md](docs/MOBILE.md) | 安卓端完整指南：APK 改包/签名、公共 Mod 目录、DEX 代码 Mod、Hook 列表、真机排错 |
+| [docs/MOBILE.md](docs/MOBILE.md) | 安卓端完整指南：APK 改包/签名、Termux 本地改包、公共 Mod 目录、DEX 代码 Mod、Hook 列表、真机排错 |
 | [docs/USAGE.md](docs/USAGE.md) | 发布包结构、安装/启动、命令行、安全模式、更新检查、Mod 开发/分发、故障排查 |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 实现范围、架构、PC/Android 平台边界、已知限制 |
 | [docs/BUILDING.md](docs/BUILDING.md) | 从源码构建、模块、Android SDK/DEX、`runtime-libs/`、发布包校验 |
@@ -143,6 +155,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 更新日志与详细版本记录 |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | 第三方运行库与许可证 |
 | [CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
+| [CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
 
 源码仓库还包含离线 API 函数表 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）。
 
@@ -154,5 +167,7 @@ Copyright (C) 2026 sheep-loader 项目作者（版权持有人）。
 
 1. **GPL-3.0-or-later**：完整条款见 [LICENSE](LICENSE)。
 2. **Sheep Authorized Closed-Source License**：完整条款见 [LICENSE-CLOSED-SOURCE.md](LICENSE-CLOSED-SOURCE.md)；需事前书面授权、保留版权与署名，授权不自动传给下游；未获授权必须按 GPL-3.0-or-later 开源。
+
+贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
 
 第三方运行库（SpongePowered Mixin、ASM）与编译期依赖 libGDX 遵循各自许可证，详见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。
