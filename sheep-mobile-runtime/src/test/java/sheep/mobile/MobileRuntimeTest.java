@@ -63,6 +63,7 @@ class MobileRuntimeTest {
         SheepMobileRuntime.resetForTests();
         MobileHooks.setPlatform(null);
         TestCodeMod.EVENTS.clear();
+        TestCodeMod.resetEmbedded();
         Gdx.files = null;
     }
 
@@ -179,6 +180,46 @@ class MobileRuntimeTest {
         sheep.api.core.SelfTest.Result selfTest = SheepApi.runSelfTest();
         assertTrue(selfTest.ok(), selfTest.summary());
         assertTrue(Files.isRegularFile(modDir.resolve(".sheep/reports/selftest-report.json")));
+        MobileHooks.onDispose();
+    }
+
+    @Test
+    void runsDeclaredEmbeddedDexOnDemandAndRejectsJarOnlyOnAndroid() throws Exception {
+        Path root = tmp.resolve("assets");
+        write(root.resolve("game/Base.txt"), "base");
+        Path modDir = tmp.resolve("sheep-mod");
+        Files.createDirectories(modDir);
+        Path jar = modDir.resolve("embedded-code.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.embedded\",\"name\":\"Embedded\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}");
+            put(z, "classes.dex", "dex-placeholder");
+            z.putNextEntry(new ZipEntry("lib/helper.dex"));
+            z.write("dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
+            z.closeEntry();
+        }
+        Path jarOnly = modDir.resolve("jar-only.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jarOnly.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"bad.embedded.jar\",\"name\":\"JarOnly\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"jar\":\"lib/tool.jar\",\"entry\":\"x.Y\"}}");
+            put(z, "classes.dex", "dex-placeholder");
+            put(z, "lib/tool.jar", "PK-placeholder");
+        }
+        FakeFiles files = new FakeFiles(root.toFile());
+        Gdx.files = files;
+        FakePlatform platform = new FakePlatform(modDir.toFile(), true);
+        MobileHooks.setPlatform(platform);
+
+        MobileHooks.onGameCreate();
+        SheepMobileRuntime rt = SheepMobileRuntime.get();
+        assertNotNull(rt);
+        assertFalse(rt.isDisabled());
+        assertTrue(TestCodeMod.embeddedDeclared);
+        assertTrue(TestCodeMod.embeddedRan, String.valueOf(TestCodeMod.embeddedError));
+        assertNull(TestCodeMod.embeddedError);
+        assertEquals("embedded:from-mod", TestCodeMod.embeddedResult);
+        assertNull(rt.modInfo("bad.embedded.jar"));
+        Path logFile = modDir.resolve(".sheep/logs/latest.log");
+        String log = new String(Files.readAllBytes(logFile), StandardCharsets.UTF_8);
+        assertTrue(log.contains("embeddedCode.dex"), log);
         MobileHooks.onDispose();
     }
 

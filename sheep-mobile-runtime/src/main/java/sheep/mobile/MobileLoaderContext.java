@@ -4,6 +4,8 @@ import sheep.loader.api.LoaderContext;
 import sheep.loader.api.LoaderInfo;
 import sheep.loader.api.ModInfo;
 import sheep.loader.api.SheepLogger;
+import sheep.loader.mod.ModManifest;
+import sheep.loader.util.EmbeddedCode;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -18,11 +20,18 @@ import java.util.zip.ZipFile;
 public final class MobileLoaderContext implements LoaderContext, SheepLogger {
     private final SheepMobileRuntime runtime;
     private final ModInfo modInfo;
+    private final ModManifest manifest;
     private final Path configDir;
+    private ClassLoader embeddedLoader;
 
     MobileLoaderContext(SheepMobileRuntime runtime, ModInfo modInfo) {
+        this(runtime, modInfo, null);
+    }
+
+    MobileLoaderContext(SheepMobileRuntime runtime, ModInfo modInfo, ModManifest manifest) {
         this.runtime = runtime;
         this.modInfo = modInfo;
+        this.manifest = manifest;
         Path dir = runtime.sheepHome().resolve(".sheep").resolve("config").resolve(modInfo.id());
         try {
             Files.createDirectories(dir);
@@ -96,6 +105,39 @@ public final class MobileLoaderContext implements LoaderContext, SheepLogger {
             return null;
         }
         return Files.readAllBytes(file);
+    }
+
+    @Override
+    public boolean hasEmbeddedCode() {
+        return manifest != null && manifest.embeddedDex != null;
+    }
+
+    @Override
+    public Object runEmbeddedCode(String... args) throws Exception {
+        if (manifest == null || manifest.embeddedDex == null) {
+            throw new IllegalStateException("mod " + modInfo.id() + " did not declare embeddedCode.dex in mod.json");
+        }
+        byte[] bytes = readResource(manifest.embeddedDex);
+        if (bytes == null) {
+            throw new java.io.FileNotFoundException("embedded dex not found: " + manifest.embeddedDex);
+        }
+        if (bytes.length < 8 || bytes[0] != 'd' || bytes[1] != 'e' || bytes[2] != 'x' || bytes[3] != '\n') {
+            throw new IllegalArgumentException("embeddedCode.dex is not a DEX file: " + manifest.embeddedDex);
+        }
+        ClassLoader loader;
+        synchronized (this) {
+            if (embeddedLoader == null) {
+                embeddedLoader = runtime.loadEmbeddedDex(modInfo.id(), bytes);
+            }
+            loader = embeddedLoader;
+        }
+        runtime.log().info(prefix() + "running embedded dex " + manifest.embeddedDex);
+        try {
+            return EmbeddedCode.invoke(loader, manifest.embeddedEntry, manifest.embeddedMethod, args);
+        } catch (Exception e) {
+            runtime.log().error(prefix() + "embedded dex failed: " + manifest.embeddedDex, e);
+            throw e;
+        }
     }
 
     private static byte[] readAll(InputStream in) throws IOException {

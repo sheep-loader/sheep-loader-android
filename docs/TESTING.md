@@ -122,7 +122,7 @@ python3 scripts/verify-release.py dist/sheep-loader-<version>
 - [ ] `patch <apk> -o <out.apk>` 成功；`apksigner verify` 通过（v2）；`zipalign -c` 通过；`classes2.dex` 与 `META-INF/sheep-mobile.json` 存在；`info` 对输出识别 `already patched: true`。
 - [ ] 真机卸载旧版 → 安装输出 APK → 授予“所有文件访问”权限。
 - [ ] 把数据 mod（从源码仓库 `examples/example-mobile-data-mod/` 复制）和 DEX 代码 mod（`pack-mod` 输出）放入 `/storage/emulated/0/sheep-mod/`，启动游戏确认 mod 生效；日志写入 `.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
-- [ ] 共享 0.9.3 基线：mod 声明 `"dependencies": {"sheep.api": "^0.9.3"}` 可正常加载（旧的 `^0.9.0` 仍兼容）；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
+- [ ] 共享 0.9.3 基线：mod 声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载（旧的 `^0.9.0` 仍兼容）；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
 - [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；Mixin/ASM 带 `mixins` 的 mod 被拒绝并给出原因。
 - [ ] 手机端 0.9.3 UI 回归：自定义 UI 中文标签正常显示而非方块，按钮/背景可点击；Android 上不出现桌面“分辨率与屏幕分辨率不符”弹窗（`[sheep-ui]` 日志应有 `resolution check: android ... mismatch=false`）。
 - [ ] 在未授予权限/目录不存在/空目录时应用不崩溃，并给出可读提示。

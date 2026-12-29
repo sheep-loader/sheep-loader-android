@@ -146,6 +146,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 实现范围、架构、PC/Android 平台边界、已知限制 |
 | [docs/BUILDING.md](docs/BUILDING.md) | 从源码构建、模块、Android SDK/DEX、`runtime-libs/`、发布包校验 |
 | [docs/API.md](docs/API.md) / [docs/API_COOKBOOK.md](docs/API_COOKBOOK.md) | API 参考 / 常见代码示例 |
+| [docs/API_STABILITY.md](docs/API_STABILITY.md) | API 冻结声明、0.9.0+/1.0+ 兼容 `loaderApi` 写法与迁移 |
 | [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md) | Mod 目录/JAR、`mod.json`、依赖与排序 |
 | [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md) | 数据覆盖与 JSON 补丁 |
 | [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md) | 语言覆盖格式 |

@@ -38,6 +38,26 @@ public interface LoaderContext {
         }
     }
 
+    /**
+     * True when this mod declared {@code embeddedCode} for the current platform
+     * in {@code mod.json} (PC: {@code jar}; Android: {@code dex}).
+     */
+    default boolean hasEmbeddedCode() {
+        return false;
+    }
+
+    /**
+     * Runs the embedded jar (PC) or dex (Android) explicitly declared in
+     * {@code mod.json} on demand via {@code embeddedCode.entry}/{@code method}.
+     * The loader never runs it automatically. Returns the invoked static
+     * method's result (null for void) and throws when the capability was not
+     * declared, the file is missing, or invocation fails. Must only be called by
+     * the owning mod when it actually needs the payload.
+     */
+    default Object runEmbeddedCode(String... args) throws Exception {
+        throw new UnsupportedOperationException("embeddedCode is not declared by this mod or is unavailable on this platform");
+    }
+
     LoaderInfo loader();
 
     /**

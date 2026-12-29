@@ -1,6 +1,7 @@
 # Sheep API 0.9.3
 
-> **Android（0.9.3）**：手机运行时内置本 API（与 PC 0.9.3 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": "^0.9.3"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
+> 公开 API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；跨 0.9.0+ / 1.0+ 的 `loaderApi` 写法与迁移规范见 [API_STABILITY.md](API_STABILITY.md)。  
+> **Android（0.9.3）**：手机运行时内置本 API（与 PC 0.9.3 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -13,7 +14,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": "^0.9.3" }
+"dependencies": { "sheep.api": ">=0.9.0, <2.0.0" }
 ```
 
 ---
@@ -39,15 +40,17 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
   "schema": 2,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.3",
+  "loaderApi": ">=0.9.0, <2.0.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.3" },
+  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
   "entrypoints": { "main": "com.example.MyMod" },
   "mixins": ["example.my_mod.mixins.json"]
 }
 ```
 
 `LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 mod jar/目录内的资源，避免多个 mod 同名资源冲突）。
+
+- **嵌入代码按需执行（`embeddedCode`）**：若 `mod.json` 显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。格式与声明示例见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
 
 加载顺序：解析/校验 mod → 把代码 mod 的 jar 追加到系统类加载器 → 启动 Mixin 并注册所有 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ 按加载顺序执行所有 `ModInitializer.onLoad` → 构建数据/资源覆盖层。
 

@@ -5,6 +5,7 @@ import sheep.loader.log.SheepLog;
 import sheep.loader.util.SemVer;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
@@ -182,10 +183,15 @@ public final class ModResolver {
             boolean codeFailure = false;
             for (String id : sorted) {
                 ModManifest m = candidates.get(id);
-                if (!m.hasCode()) {
+                if (!m.hasCode() && !m.hasEmbeddedCode()) {
                     continue;
                 }
-                String codeError = androidDex ? validateAndroidCodeMod(m) : validateCodeMod(m, claimedClasses);
+                String codeError = androidDex
+                        ? (m.hasCode() ? validateAndroidCodeMod(m) : null)
+                        : (m.hasCode() ? validateCodeMod(m, claimedClasses) : null);
+                if (codeError == null) {
+                    codeError = validateEmbeddedCode(m, androidDex);
+                }
                 if (codeError != null) {
                     failed.add(id);
                     errors.put(id, codeError);
@@ -324,9 +330,97 @@ public final class ModResolver {
             }
         }
         if (m.hasCode()) {
-            return validateCodeMod(m, new HashMap<String, Set<String>>());
+            String codeError = validateCodeMod(m, new HashMap<String, Set<String>>());
+            if (codeError != null) {
+                return codeError;
+            }
+        }
+        return validateEmbeddedCode(m, false);
+    }
+
+    /** Validates the explicit opt-in embeddedCode capability for the current platform. */
+    private static String validateEmbeddedCode(ModManifest m, boolean androidDex) {
+        if (!m.hasEmbeddedCode()) {
+            return null;
+        }
+        if (androidDex) {
+            if (m.embeddedDex == null) {
+                return "embeddedCode.jar is JVM-only; Android requires embeddedCode.dex";
+            }
+            if (m.embeddedEntry == null) {
+                return "embeddedCode.dex requires embeddedCode.entry in mod.json";
+            }
+            byte[] head = readEmbeddedPrefix(m, m.embeddedDex, 8);
+            if (head == null) {
+                return "embeddedCode.dex was not found in mod package: " + m.embeddedDex;
+            }
+            if (head.length < 8 || head[0] != 'd' || head[1] != 'e' || head[2] != 'x' || head[3] != '\n') {
+                return "embeddedCode.dex is not a DEX file: " + m.embeddedDex;
+            }
+        } else {
+            if (m.embeddedJar == null) {
+                return "embeddedCode.dex is Android-only; PC requires embeddedCode.jar";
+            }
+            byte[] head = readEmbeddedPrefix(m, m.embeddedJar, 4);
+            if (head == null) {
+                return "embeddedCode.jar was not found in mod package: " + m.embeddedJar;
+            }
+            if (head.length < 4 || head[0] != 'P' || head[1] != 'K'
+                    || (head[2] != 3 && head[2] != 5) || (head[3] != 4 && head[3] != 6)) {
+                return "embeddedCode.jar is not a valid JAR/ZIP: " + m.embeddedJar;
+            }
         }
         return null;
+    }
+
+    private static byte[] readEmbeddedPrefix(ModManifest m, String relativePath, int maxBytes) {
+        try {
+            if (m.archive) {
+                if (m.source == null || !Files.isRegularFile(m.source)) {
+                    return null;
+                }
+                try (ZipFile zip = new ZipFile(m.source.toFile())) {
+                    ZipEntry entry = zip.getEntry(relativePath);
+                    if (entry == null || entry.isDirectory()) {
+                        return null;
+                    }
+                    try (InputStream in = zip.getInputStream(entry)) {
+                        return readPrefix(in, maxBytes);
+                    }
+                }
+            }
+            if (m.source == null) {
+                return null;
+            }
+            Path root = m.source.toAbsolutePath().normalize();
+            Path file = root.resolve(relativePath).normalize();
+            if (!file.startsWith(root) || !Files.isRegularFile(file)) {
+                return null;
+            }
+            try (InputStream in = Files.newInputStream(file)) {
+                return readPrefix(in, maxBytes);
+            }
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
+    private static byte[] readPrefix(InputStream in, int maxBytes) throws IOException {
+        byte[] buf = new byte[maxBytes];
+        int off = 0;
+        while (off < maxBytes) {
+            int n = in.read(buf, off, maxBytes - off);
+            if (n < 0) {
+                break;
+            }
+            off += n;
+        }
+        if (off == maxBytes) {
+            return buf;
+        }
+        byte[] trimmed = new byte[off];
+        System.arraycopy(buf, 0, trimmed, 0, off);
+        return trimmed;
     }
 
     /** Android validation: code mods must ship classes*.dex jars; Mixin/ASM is unavailable on ART. */

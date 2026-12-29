@@ -104,10 +104,11 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机运行时内置 `sheep-api` 0.9.3 共享基线；可以在 `mod.json` 中保留 `"dependencies": {"sheep.api": "^0.9.3"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
+- 手机运行时内置 `sheep-api` 0.9.3 共享基线；可以在 `mod.json` 中保留 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
 - 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
+- **嵌入 DEX 按需执行（`embeddedCode.dex`）**：Mod 可在 `mod.json` 显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 

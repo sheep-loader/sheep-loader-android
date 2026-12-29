@@ -233,6 +233,56 @@ class ModResolverTest {
     }
 
     @Test
+    void validatesDeclaredEmbeddedCodeForDesktop() throws IOException {
+        SheepLog log = newLog();
+        Path sheepHome = tmp.resolve("sheep-mod");
+        Path good = dataMod("embedded-good", "mod.embedded.good", "1.0.0",
+                "embeddedCode:{jar:'lib/tool.jar', entry:'com.example.Tool', method:'run'}");
+        Files.createDirectories(good.resolve("lib"));
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(good.resolve("lib/tool.jar")))) {
+            zip.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
+            zip.write("Manifest-Version: 1.0\n\n".getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        dataMod("embedded-missing", "mod.embedded.missing", "1.0.0",
+                "embeddedCode:{jar:'lib/none.jar', entry:'com.example.Tool'}");
+        Path dexOnly = dataMod("embedded-dex", "mod.embedded.dex", "1.0.0",
+                "embeddedCode:{dex:'lib/tool.dex', entry:'com.example.Tool'}");
+        Files.createDirectories(dexOnly.resolve("lib"));
+        Files.write(dexOnly.resolve("lib/tool.dex"), "dex\n035\0".getBytes(StandardCharsets.ISO_8859_1));
+        Path badJar = dataMod("embedded-bad", "mod.embedded.bad", "1.0.0",
+                "embeddedCode:{jar:'lib/tool.jar'}");
+        Files.createDirectories(badJar.resolve("lib"));
+        Files.write(badJar.resolve("lib/tool.jar"), "not-a-zip".getBytes(StandardCharsets.UTF_8));
+
+        ModResolution r = ModResolver.resolve(sheepHome, adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("mod.embedded.good"), ids(r));
+        assertTrue(r.errors.get("mod.embedded.missing").contains("not found"), r.errors.toString());
+        assertTrue(r.errors.get("mod.embedded.dex").contains("Android"), r.errors.toString());
+        assertTrue(r.errors.get("mod.embedded.bad").contains("not a valid JAR"), r.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void parsesEmbeddedCodeDeclarationAndRejectsInvalidForms() throws IOException {
+        ModManifest m = ModManifest.parse(tmp, false,
+                "{id:'embed.parse', version:'1.0.0', embeddedCode:{jar:'lib/tool.jar', entry:'a.b.Tool', method:'run'}}");
+        assertTrue(m.hasEmbeddedCode());
+        assertEquals("lib/tool.jar", m.embeddedJar);
+        assertEquals("a.b.Tool", m.embeddedEntry);
+        assertEquals("run", m.embeddedMethod);
+        assertFalse(ModManifest.parse(tmp, false, "{id:'embed.none', version:'1.0.0'}").hasEmbeddedCode());
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'embed.badpath', version:'1.0.0', embeddedCode:{jar:'../tool.jar'}}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'embed.dexnoentry', version:'1.0.0', embeddedCode:{dex:'lib/tool.dex'}}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'embed.empty', version:'1.0.0', embeddedCode:{}}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'embed.badentry', version:'1.0.0', embeddedCode:{jar:'lib/tool.jar', entry:'bad class'}}"));
+    }
+
+    @Test
     void duplicateModIdsAreReportedAndFirstWins() throws IOException {
         SheepLog log = newLog();
         dataMod("first", "mod.same", "1.0.0", "");

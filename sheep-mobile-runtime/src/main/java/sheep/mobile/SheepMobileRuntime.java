@@ -53,6 +53,7 @@ public final class SheepMobileRuntime {
     private final List<ModManifest> activeMods = new ArrayList<ModManifest>();
     private final Map<String, ModInfo> activeInfos = new LinkedHashMap<String, ModInfo>();
     private final Map<String, MobileLoaderContext> contexts = new LinkedHashMap<String, MobileLoaderContext>();
+    private final Map<String, ClassLoader> modClassLoaders = new LinkedHashMap<String, ClassLoader>();
 
     private SheepLog log;
     private Adapter adapter;
@@ -239,10 +240,19 @@ public final class SheepMobileRuntime {
     private MobileLoaderContext contextFor(ModManifest m) {
         MobileLoaderContext ctx = contexts.get(m.id);
         if (ctx == null) {
-            ctx = new MobileLoaderContext(this, activeInfos.get(m.id));
+            ctx = new MobileLoaderContext(this, activeInfos.get(m.id), m);
             contexts.put(m.id, ctx);
         }
         return ctx;
+    }
+
+    /** Loads an explicitly declared embedded DEX with the owning mod's classloader as parent. */
+    ClassLoader loadEmbeddedDex(String modId, byte[] dex) throws Exception {
+        ClassLoader parent = modClassLoaders.get(modId);
+        if (parent == null) {
+            parent = modClassLoaderChain != null ? modClassLoaderChain : SheepMobileRuntime.class.getClassLoader();
+        }
+        return platform.loadDex(modId + ".embedded", Collections.singletonList(dex), parent);
     }
 
     private void loadCodeMod(ModManifest m) {
@@ -255,6 +265,7 @@ public final class SheepMobileRuntime {
             ClassLoader parent = modClassLoaderChain != null ? modClassLoaderChain : SheepMobileRuntime.class.getClassLoader();
             ClassLoader loader = platform.loadDex(m.id, dexFiles, parent);
             modClassLoaderChain = loader;
+            modClassLoaders.put(m.id, loader);
             Class<?> cls = Class.forName(m.mainClass, true, loader);
             Object instance = cls.getDeclaredConstructor().newInstance();
             if (!(instance instanceof ModInitializer)) {

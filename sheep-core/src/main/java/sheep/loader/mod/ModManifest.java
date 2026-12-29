@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.regex.Pattern;
 
@@ -28,6 +29,11 @@ public final class ModManifest {
     public final List<String> loadAfter;
     public final String mainClass;
     public final List<String> mixins;
+    /** Optional opt-in embedded code declaration; files are never executed automatically. */
+    public final String embeddedJar;
+    public final String embeddedDex;
+    public final String embeddedEntry;
+    public final String embeddedMethod;
     /** Optional raw metadata flag used by the 8218 easter egg; only meaningful with name "8218". */
     public final boolean rainfall;
     public final int priority;
@@ -37,6 +43,7 @@ public final class ModManifest {
 
     private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
                         Map<String, String> dependencies, List<String> loadAfter, String mainClass, List<String> mixins,
+                        String embeddedJar, String embeddedDex, String embeddedEntry, String embeddedMethod,
                         boolean rainfall, int priority, Path source, boolean archive, List<Path> codeJars) {
         this.id = id;
         this.name = name;
@@ -47,6 +54,10 @@ public final class ModManifest {
         this.loadAfter = Collections.unmodifiableList(loadAfter);
         this.mainClass = mainClass;
         this.mixins = Collections.unmodifiableList(mixins);
+        this.embeddedJar = embeddedJar;
+        this.embeddedDex = embeddedDex;
+        this.embeddedEntry = embeddedEntry;
+        this.embeddedMethod = embeddedMethod;
         this.rainfall = rainfall;
         this.priority = priority;
         this.source = source;
@@ -60,6 +71,11 @@ public final class ModManifest {
 
     public boolean hasMixins() {
         return !mixins.isEmpty();
+    }
+
+    /** True when the manifest explicitly declared an embedded jar/dex capability. */
+    public boolean hasEmbeddedCode() {
+        return embeddedJar != null || embeddedDex != null;
     }
 
     public boolean hasCodeJars() {
@@ -132,6 +148,47 @@ public final class ModManifest {
         } else if (p != null) {
             throw new IllegalArgumentException("'priority' must be a number");
         }
+        String embeddedJar = null;
+        String embeddedDex = null;
+        String embeddedEntry = null;
+        String embeddedMethod = "main";
+        Object rawEmbedded = root.get("embeddedCode");
+        if (rawEmbedded != null) {
+            Map<String, Object> embedded = Json.asObject(rawEmbedded);
+            if (embedded == null) {
+                throw new IllegalArgumentException("'embeddedCode' must be an object");
+            }
+            embeddedJar = embeddedPath(embedded.get("jar"), ".jar", "embeddedCode.jar");
+            embeddedDex = embeddedPath(embedded.get("dex"), ".dex", "embeddedCode.dex");
+            if (embeddedJar == null && embeddedDex == null) {
+                throw new IllegalArgumentException("'embeddedCode' requires a 'jar' or 'dex' path");
+            }
+            Object rawEntry = embedded.get("entry");
+            if (rawEntry != null) {
+                if (!(rawEntry instanceof String) || ((String) rawEntry).trim().isEmpty()) {
+                    throw new IllegalArgumentException("'embeddedCode.entry' must be a non-empty class name");
+                }
+                String entry = ((String) rawEntry).trim();
+                if (!entry.matches("[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)*")) {
+                    throw new IllegalArgumentException("invalid 'embeddedCode.entry' class name '" + entry + "'");
+                }
+                embeddedEntry = entry;
+            }
+            Object rawMethod = embedded.get("method");
+            if (rawMethod != null) {
+                if (!(rawMethod instanceof String) || ((String) rawMethod).trim().isEmpty()) {
+                    throw new IllegalArgumentException("'embeddedCode.method' must be a non-empty method name");
+                }
+                String method = ((String) rawMethod).trim();
+                if (!method.matches("[A-Za-z_$][A-Za-z0-9_$]*")) {
+                    throw new IllegalArgumentException("invalid 'embeddedCode.method' name '" + method + "'");
+                }
+                embeddedMethod = method;
+            }
+            if (embeddedDex != null && embeddedEntry == null) {
+                throw new IllegalArgumentException("'embeddedCode.dex' requires 'embeddedCode.entry' class name");
+            }
+        }
         boolean rainfall = hasRainfallFlag(root);
 
         List<Path> codeJars = new ArrayList<Path>();
@@ -143,9 +200,15 @@ public final class ModManifest {
                 List<Path> jars = new ArrayList<Path>();
                 try (DirectoryStream<Path> stream = Files.newDirectoryStream(lib, "*.jar")) {
                     for (Path jar : stream) {
-                        if (Files.isRegularFile(jar)) {
-                            jars.add(jar);
+                        if (!Files.isRegularFile(jar)) {
+                            continue;
                         }
+                        String rel = source.relativize(jar).toString().replace('\\', '/');
+                        // Explicit embeddedCode.jar is loaded lazily by the owning mod, never auto-added to classpath.
+                        if (embeddedJar != null && embeddedJar.equals(rel)) {
+                            continue;
+                        }
+                        jars.add(jar);
                     }
                 }
                 Collections.sort(jars);
@@ -156,7 +219,30 @@ public final class ModManifest {
         if (!rainfall && metadata != null) {
             rainfall = hasRainfallFlag(metadata);
         }
-        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins, rainfall, priority, source, archive, codeJars);
+        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins,
+                embeddedJar, embeddedDex, embeddedEntry, embeddedMethod, rainfall, priority, source, archive, codeJars);
+    }
+
+    private static String embeddedPath(Object raw, String extension, String field) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof String)) {
+            throw new IllegalArgumentException("'" + field + "' must be a path string");
+        }
+        String path = ((String) raw).trim().replace('\\', '/');
+        if (path.isEmpty() || path.startsWith("/") || path.endsWith("/") || path.indexOf(':') >= 0) {
+            throw new IllegalArgumentException("invalid '" + field + "' path '" + raw + "'");
+        }
+        for (String part : path.split("/")) {
+            if (part.isEmpty() || ".".equals(part) || "..".equals(part)) {
+                throw new IllegalArgumentException("invalid '" + field + "' path '" + raw + "'");
+            }
+        }
+        if (!path.toLowerCase(Locale.ROOT).endsWith(extension)) {
+            throw new IllegalArgumentException("'" + field + "' must end with " + extension);
+        }
+        return path;
     }
 
     private static boolean hasRainfallFlag(Map<String, Object> obj) {

@@ -17,6 +17,17 @@ public final class TestCodeMod implements ModInitializer {
     static volatile boolean apiPresent;
     static volatile boolean resourceRead;
     static volatile boolean mainThread;
+    static volatile boolean embeddedDeclared;
+    static volatile boolean embeddedRan;
+    static volatile Object embeddedResult;
+    static volatile Throwable embeddedError;
+
+    static void resetEmbedded() {
+        embeddedDeclared = false;
+        embeddedRan = false;
+        embeddedResult = null;
+        embeddedError = null;
+    }
 
     @Override
     public void onLoad(LoaderContext context) {
@@ -30,6 +41,15 @@ public final class TestCodeMod implements ModInitializer {
             resourceRead = bytes != null && new String(bytes, java.nio.charset.StandardCharsets.UTF_8).contains("demo.code");
         } catch (Exception e) {
             resourceRead = false;
+        }
+        if (context.hasEmbeddedCode()) {
+            embeddedDeclared = true;
+            try {
+                embeddedResult = context.runEmbeddedCode("from-mod");
+                embeddedRan = true;
+            } catch (Throwable t) {
+                embeddedError = t;
+            }
         }
         context.logger().info("test code mod loaded");
         SheepApi.events().on(TurnStartEvent.class, new java.util.function.Consumer<TurnStartEvent>() {

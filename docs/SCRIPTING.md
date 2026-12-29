@@ -22,9 +22,9 @@ my-script-mod/
   "id": "example.my_script",
   "name": "My Script Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.3",
+  "loaderApi": ">=0.9.0, <2.0.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.3" },
+  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
   "scripts": ["scripts/main.js"]
 }
 ```

@@ -21,10 +21,10 @@
   "id": "example.my_mod",
   "name": "My Mod",
   "version": "1.0.0",
-  "loaderApi": "^0.9.3",
+  "loaderApi": ">=0.9.0, <2.0.0",
   "game": ["aoh3-win32-*"],
   "dependencies": {
-    "sheep.api": "^0.9.3"
+    "sheep.api": ">=0.9.0, <2.0.0"
   },
   "loadAfter": ["other.mod"],
   "priority": 0,
@@ -41,13 +41,14 @@
 | `id` | 是 | `[a-z0-9][a-z0-9_.-]{1,63}`，不能包含 `..`，全局唯一 |
 | `name` | 否 | 显示名，默认等于 id |
 | `version` | 是 | 语义化版本，例如 `1.2.3`、`1.0.0-beta` |
-| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前为 `0.9.3` |
+| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前 API 为 `0.9.3`，推荐 `>=0.9.0, <2.0.0`（覆盖 0.9.0+ 与 1.0+），见 [API_STABILITY.md](API_STABILITY.md) |
 | `game` | 否 | 默认 `["*"]`；可写适配器 ID（`aoh3-win32-20241025`）、前缀通配符（`aoh3-win32-*`）或 `*` |
-| `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": "^0.9.3"` |
+| `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": ">=0.9.0, <2.0.0"` |
 | `loadAfter` | 否 | 仅影响顺序；目标不存在时忽略 |
 | `priority` | 否 | 整数，默认 0；越小越早加载；Kahn 排序平局决胜项 |
 | `entrypoints.main` | 否 | 加载器入口类，必须实现 `sheep.loader.api.ModInitializer`，public 无参构造（构造器可访问即可） |
 | `mixins` | 否 | Mixin 配置文件名（字符串或字符串数组），必须位于代码 jar 根部，如 `modid.mixins.json` |
+| `embeddedCode` | 否 | 显式声明嵌入代码（PC `.jar` / Android `.dex`），由 Mod 通过 `LoaderContext.runEmbeddedCode()` 按需调用；不会自动执行，详见下文 |
 | `scripts` | 否 | JavaScript 脚本路径（字符串或数组），相对 mod 根目录，默认放在 `scripts/` 下；由 `sheep-api` 的 Nashorn 运行时加载 |
 | `scriptSandbox` | 否 | `true` 时给脚本启用 ClassFilter 白名单沙箱（`Java.type` 仅允许白名单类） |
 | `rules` | 否 | 声明式 JSON 规则文件（字符串或数组），相对 mod 根目录；格式见 [RULES.md](RULES.md) |
@@ -63,6 +64,27 @@
 - `^0.9.3`：`>=0.9.3` 且 `<0.10.0`；`^1.2.3`：`>=1.2.3` 且 `<2.0.0`。
 - `~1.2.3`：`>=1.2.3` 且 `<1.3.0`。
 - 预发布后缀按字典序处理，`1.0.0-beta < 1.0.0`。
+- **API 冻结兼容写法**：`^0.9.x` 只覆盖 0.9.x，不能用于 1.0.0；需同时兼容 0.9.0+ 与 1.0+ 时请写 `>=0.9.0, <2.0.0`（`dependencies["sheep.api"]` 同理），详见 [API_STABILITY.md](API_STABILITY.md)。
+
+### Embedded code（显式声明、按需执行）
+
+Mod 可以自带一个 `.jar`（PC）或 `.dex`（Android）作为嵌入代码，但**必须在 `mod.json` 中显式声明**，否则加载器不会识别、不会执行：
+
+```json
+"embeddedCode": {
+  "jar": "lib/helper.jar",
+  "dex": "lib/helper.dex",
+  "entry": "com.example.Helper",
+  "method": "main"
+}
+```
+
+- `jar`：PC 用相对路径，必须 `.jar`；`dex`：Android 用相对路径，必须 `.dex`；可同时提供以支持双端。目录 Mod 按 `mod` 根目录解析，JAR Mod 按外层 JAR 根部条目解析。
+- `entry`：全限定类名；Android `.dex` 必须填写；PC 可省略，此时读取嵌入 JAR 的 `Main-Class`。
+- `method`：静态方法名，默认 `main`；支持 `public static <任意返回类型> method(String[] args)` 或 `public static <任意返回类型> method()`，返回值会返回给调用方。
+- 加载器只在解析阶段校验声明、路径、平台和文件头，**不会自动执行**；Mod 在入口代码里需要时调用 `ctx.runEmbeddedCode(args...)`（`ctx.hasEmbeddedCode()` 可先判断）。
+- 未声明 `embeddedCode` 时调用 API 会抛异常；PC 只声明 `dex` 或 Android 只声明 `jar` 会在解析阶段报错。目录 Mod 中声明为 `embeddedCode.jar` 的 `lib/*.jar` 不会自动加入系统类加载路径，只会通过 API 按需加载。
+- **安全提示**：嵌入代码是任意代码执行能力，加载后拥有当前进程权限；只应运行可信 Mod。加载器不会自动执行，也不对其行为做沙箱隔离。
 
 ## 3. 解析、依赖与排序
 

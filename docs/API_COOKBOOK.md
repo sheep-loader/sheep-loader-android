@@ -1,6 +1,6 @@
 # Sheep API Cookbook（0.9.3）
 
-以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": "^0.9.3"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
+以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
 ## 1. 按 mod 隔离的配置
 
@@ -269,9 +269,9 @@ NativeUi.enqueue(() -> {
   "schema": 2,
   "id": "example.my_script",
   "version": "1.0.0",
-  "loaderApi": "^0.9.3",
+  "loaderApi": ">=0.9.0, <2.0.0",
   "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": "^0.9.3" },
+  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
   "scripts": ["scripts/main.js"]
 }
 ```

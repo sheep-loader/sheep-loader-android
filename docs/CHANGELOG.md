@@ -16,6 +16,8 @@
 - **实机验证**：项目作者本人与多名受邀测试者完成长时间实机运行验证（覆盖 PC 启动/运行与 Android 改包/运行），未发现问题；同步更新 `README.md`、`docs/PLATFORMS.md`、`docs/TESTING.md`、`docs/ARCHITECTURE.md`、`docs/API.md` 中的实机状态，并重新生成 `site/sheep-api/` 平台矩阵。
 - **Termux 本地改包文档**：`README.md` 增加入口，`docs/MOBILE.md` 新增 OpenJDK 17 + `termux-setup-storage` 下运行 `info`/`patch --dry-run`/`patch`、临时目录/内存/磁盘/keystore 备份与 `termux-open` 安装说明。
 - **贡献者许可协议（CLA）**：新增 `CLA.md`（v1.0，2026-12-28 生效），并更新 `CONTRIBUTING.md`、`LICENSE-CLOSED-SOURCE.md`、`README.md` 与 `docs/README.md`：贡献者保留贡献版权，同时授权项目方将贡献按 GPL-3.0-or-later 与 Sheep Authorized Closed-Source License 双许可使用和分发（含向闭源被许可方再许可）；CLA 生效前已提交的贡献不自动追溯。
+- **API 冻结与兼容规范**：新增 `docs/API_STABILITY.md`，明确公开 API 自 0.9.3 起冻结、1.0.0 不破坏兼容；推荐 Mod 使用 `loaderApi: ">=0.9.0, <2.0.0"` 与 `dependencies["sheep.api"]: ">=0.9.0, <2.0.0"` 覆盖 0.9.0+ 与 1.0+，替代只覆盖 0.9.x 的 `^0.9.x`；同步更新 API/MOD_FORMAT/COOKBOOK/RULES/SCRIPTING/MOBILE/TESTING 示例、示例 `mod.json`、README、文档索引、CHANGELOG 与站点生成器。
+- **显式按需嵌入代码（embeddedCode）**：`mod.json` 新增可选 `embeddedCode` 声明（PC `jar` / Android `dex` + `entry` + `method`）；仅在显式声明且由 Mod 通过 `LoaderContext.hasEmbeddedCode()/runEmbeddedCode(args...)` 调用时执行，加载器从不自动执行；Android 端使用 `InMemoryDexClassLoader` 按需加载嵌入 `.dex`；未声明、路径越界、平台不匹配或文件头无效会在解析阶段报错。补充 ModResolver、EmbeddedJarRunner、Android 嵌入 DEX 测试与文档。
 
 ## 0.9.2 — metadata-triggered 8218 easter egg
 - Added a hidden metadata-triggered easter egg: when an active mod's manifest has name `8218` and a truthy `rainfall` flag (`"rainfall": true`, nested `metadata.rainfall`, or a literal `rainfall=true` value), a centered modal window showing `8218` opens once after `GameReady`; the flag is carried through `ModInfo`, and disabled/safe-mode mods or other names do not trigger it.
