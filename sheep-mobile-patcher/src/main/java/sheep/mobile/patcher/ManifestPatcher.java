@@ -7,19 +7,31 @@ import pxb.android.axml.NodeVisitor;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
- * Binary AndroidManifest editor: adds the public mod-folder storage permissions
- * and {@code requestLegacyExternalStorage="true"}. Uses pxb.android axml.
+ * Binary AndroidManifest editor: adds the public mod-folder storage and network
+ * permissions, optional extra mod permissions and {@code requestLegacyExternalStorage="true"}.
+ * Uses pxb.android axml.
  */
 final class ManifestPatcher {
     private static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
     private static final int ATTR_NAME = 0x01010003;
     private static final int ATTR_MAX_SDK = 0x01010271;
     private static final int ATTR_REQUEST_LEGACY = 0x01010603;
+    private static final Pattern PERMISSION_PATTERN = Pattern.compile("android\\.permission\\.[A-Z0-9_]+");
+    /** Normal permissions granted at install time that embedded-code mods commonly declare. */
+    private static final List<String> DEFAULT_PERMISSIONS = Arrays.asList(
+            "android.permission.MANAGE_EXTERNAL_STORAGE",
+            "android.permission.READ_EXTERNAL_STORAGE",
+            "android.permission.WRITE_EXTERNAL_STORAGE",
+            "android.permission.INTERNET",
+            "android.permission.ACCESS_NETWORK_STATE");
 
     private ManifestPatcher() {
     }
@@ -35,6 +47,24 @@ final class ManifestPatcher {
     }
 
     static Result patch(byte[] input) throws IOException {
+        return patch(input, null);
+    }
+
+    static Result patch(byte[] input, List<String> extraPermissions) throws IOException {
+        final Set<String> requested = new LinkedHashSet<String>(DEFAULT_PERMISSIONS);
+        if (extraPermissions != null) {
+            for (String raw : extraPermissions) {
+                if (raw == null) {
+                    continue;
+                }
+                String permission = raw.trim();
+                if (!PERMISSION_PATTERN.matcher(permission).matches()) {
+                    throw new IllegalArgumentException("invalid Android permission '" + raw
+                            + "' (expected android.permission.NAME)");
+                }
+                requested.add(permission);
+            }
+        }
         final Set<String> existing = new HashSet<String>();
         final boolean[] hasLegacy = {false};
         new AxmlReader(input).accept(new AxmlVisitor() {
@@ -78,14 +108,10 @@ final class ManifestPatcher {
             }
         });
         final List<String> toAdd = new ArrayList<String>();
-        if (!existing.contains("android.permission.MANAGE_EXTERNAL_STORAGE")) {
-            toAdd.add("android.permission.MANAGE_EXTERNAL_STORAGE");
-        }
-        if (!existing.contains("android.permission.READ_EXTERNAL_STORAGE")) {
-            toAdd.add("android.permission.READ_EXTERNAL_STORAGE");
-        }
-        if (!existing.contains("android.permission.WRITE_EXTERNAL_STORAGE")) {
-            toAdd.add("android.permission.WRITE_EXTERNAL_STORAGE");
+        for (String permission : requested) {
+            if (!existing.contains(permission)) {
+                toAdd.add(permission);
+            }
         }
         final List<String> added = new ArrayList<String>();
         final AxmlWriter writer = new AxmlWriter();

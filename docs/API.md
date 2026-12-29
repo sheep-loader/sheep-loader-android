@@ -50,7 +50,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 `LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 mod jar/目录内的资源，避免多个 mod 同名资源冲突）。
 
-- **嵌入代码按需执行（`embeddedCode`）**：若 `mod.json` 显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。格式与声明示例见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
+- **嵌入代码按需执行（`embeddedCode`）**：若 `mod.json` 显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。Android Mod 若声明了 `embeddedCode.dex`，还可在 Mod 根目录通过 `android-permissions.json` 声明所需 Android 权限（如 `android.permission.INTERNET`），由加载器启动时检查改包 Manifest 并申请未授予的权限；格式与限制见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
 
 加载顺序：解析/校验 mod → 把代码 mod 的 jar 追加到系统类加载器 → 启动 Mixin 并注册所有 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ 按加载顺序执行所有 `ModInitializer.onLoad` → 构建数据/资源覆盖层。
 

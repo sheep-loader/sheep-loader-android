@@ -7,6 +7,7 @@ import pxb.android.axml.AxmlWriter;
 import pxb.android.axml.NodeVisitor;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -72,13 +73,16 @@ class ManifestPatcherTest {
     }
 
     @Test
-    void addsStoragePermissionsAndLegacyFlagIdempotently() throws Exception {
+    void addsStorageNetworkPermissionsAndLegacyFlagIdempotently() throws Exception {
         byte[] in = minimalManifest();
         ManifestPatcher.Result r1 = ManifestPatcher.patch(in);
-        assertEquals(3, r1.addedPermissions.size());
+        assertEquals(5, r1.addedPermissions.size());
         assertTrue(r1.addedPermissions.contains("android.permission.MANAGE_EXTERNAL_STORAGE"));
+        assertTrue(r1.addedPermissions.contains("android.permission.INTERNET"));
+        assertTrue(r1.addedPermissions.contains("android.permission.ACCESS_NETWORK_STATE"));
         Parsed p = parse(r1.bytes);
         assertTrue(p.permissions.contains("android.permission.MANAGE_EXTERNAL_STORAGE"), p.permissions.toString());
+        assertTrue(p.permissions.contains("android.permission.INTERNET"), p.permissions.toString());
         assertEquals("32", p.maxSdk.get("android.permission.READ_EXTERNAL_STORAGE"));
         assertEquals("29", p.maxSdk.get("android.permission.WRITE_EXTERNAL_STORAGE"));
         assertEquals(Boolean.TRUE, p.legacy);
@@ -86,8 +90,27 @@ class ManifestPatcherTest {
         ManifestPatcher.Result r2 = ManifestPatcher.patch(r1.bytes);
         assertTrue(r2.addedPermissions.isEmpty(), "second pass must not duplicate permissions");
         Parsed p2 = parse(r2.bytes);
-        assertEquals(3, p2.permissions.size(), p2.permissions.toString());
+        assertEquals(5, p2.permissions.size(), p2.permissions.toString());
         assertEquals(Boolean.TRUE, p2.legacy);
+    }
+
+    @Test
+    void addsExtraPermissionsOnceAndRejectsInvalidNames() throws Exception {
+        byte[] in = minimalManifest();
+        ManifestPatcher.Result r = ManifestPatcher.patch(in,
+                Arrays.asList("android.permission.CAMERA", "android.permission.INTERNET", "android.permission.CAMERA"));
+        assertTrue(r.addedPermissions.contains("android.permission.CAMERA"));
+        Parsed p = parse(r.bytes);
+        long cameraCount = 0;
+        for (String permission : p.permissions) {
+            if ("android.permission.CAMERA".equals(permission)) {
+                cameraCount++;
+            }
+        }
+        assertEquals(1, cameraCount, p.permissions.toString());
+        assertEquals(6, p.permissions.size(), p.permissions.toString());
+        assertThrows(IllegalArgumentException.class,
+                () -> ManifestPatcher.patch(in, Arrays.asList("not.an.android.permission")));
     }
 
     @Test
@@ -106,7 +129,7 @@ class ManifestPatcherTest {
         byte[] in = w.toByteArray();
         ManifestPatcher.Result r = ManifestPatcher.patch(in);
         assertFalse(r.addedPermissions.contains("android.permission.MANAGE_EXTERNAL_STORAGE"));
-        assertEquals(2, r.addedPermissions.size());
+        assertEquals(4, r.addedPermissions.size());
         Parsed p = parse(r.bytes);
         long manageCount = 0;
         for (String s : p.permissions) {

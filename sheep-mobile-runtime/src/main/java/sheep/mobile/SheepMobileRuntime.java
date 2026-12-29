@@ -12,6 +12,7 @@ import sheep.loader.api.ModInitializer;
 import sheep.loader.fs.OverlayEngine;
 import sheep.loader.fs.SheepFiles;
 import sheep.loader.log.SheepLog;
+import sheep.loader.mod.AndroidPermissions;
 import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
@@ -157,6 +158,7 @@ public final class SheepMobileRuntime {
             }
             resolution = ModResolver.resolveAndroid(sheepHome, adapter, config, log);
             activeMods.addAll(resolution.ordered);
+            requestDeclaredPermissions();
             List<OverlayEngine.Source> sources = new ArrayList<OverlayEngine.Source>();
             int order = 0;
             for (ModManifest m : activeMods) {
@@ -192,6 +194,61 @@ public final class SheepMobileRuntime {
                 log.error("Sheep Mobile boot failed; mods disabled for this run: " + t.getMessage(), t);
             }
             platform.logcat("ERROR", "Sheep Mobile boot failed: " + t);
+        }
+    }
+
+    /** Requests Android permissions declared by mods with embeddedCode.dex. */
+    private void requestDeclaredPermissions() {
+        try {
+            List<String> declaredByMods = new ArrayList<String>();
+            for (ModManifest m : activeMods) {
+                if (!m.hasEmbeddedCode() || m.embeddedDex == null) {
+                    continue;
+                }
+                try {
+                    List<String> permissions = AndroidPermissions.load(m);
+                    if (permissions != null) {
+                        for (String p : permissions) {
+                            if (!declaredByMods.contains(p)) {
+                                declaredByMods.add(p);
+                            }
+                        }
+                    }
+                } catch (Throwable t) {
+                    if (log != null) {
+                        log.error("Mod " + m.id + ": invalid " + AndroidPermissions.FILE_NAME + ": " + t.getMessage());
+                    }
+                }
+            }
+            if (declaredByMods.isEmpty()) {
+                return;
+            }
+            List<String> toRequest = new ArrayList<String>();
+            for (String permission : declaredByMods) {
+                if (!platform.isPermissionDeclared(activity, permission)) {
+                    if (log != null) {
+                        log.warn("Permission " + permission + " is requested by a mod but not declared in patched APK manifest; skipped");
+                    }
+                    continue;
+                }
+                if (platform.hasPermission(activity, permission)) {
+                    if (log != null) {
+                        log.info("Android permission already granted: " + permission);
+                    }
+                } else {
+                    toRequest.add(permission);
+                }
+            }
+            if (!toRequest.isEmpty()) {
+                if (log != null) {
+                    log.info("Requesting Android permissions for embedded-code mods: " + toRequest);
+                }
+                platform.requestPermissions(activity, toRequest.toArray(new String[0]));
+            }
+        } catch (Throwable t) {
+            if (log != null) {
+                log.error("Unable to request mod Android permissions: " + t, t);
+            }
         }
     }
 

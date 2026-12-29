@@ -22,7 +22,7 @@ aoh3.exe
 
 - 0.5.1 起，除加载器自身占用的 `sheep-mod/**` 和 `.sheep/**` 外，游戏目录下的**所有相对文件路径**都可作为覆盖目标（包括 `settings/`、`saves/`、`statistics/`、`mods/`、`modsExamples/`、`jre/`、`aoh3.exe` 以及 `selectedProvinces.txt` 这类根目录文件）。
 - 禁止的路径：`sheep-mod/**`、`.sheep/**`、绝对路径、带盘符的路径、反斜杠路径、包含 `..` 或重复 `/` 的非规范路径。
-- mod 元数据不会作为覆盖内容：目录 mod 根部的 `mod.json`、`lib/`、`patches/`、`lang/`、以 `.` 开头的目录/文件；JAR mod 的 `META-INF/`、`lib/`、`*.class`、`mod.json`。`patches/` 和 `lang/` 继续走各自的补丁/语言通道。
+- mod 元数据不会作为覆盖内容：目录 mod 根部的 `mod.json`、`android-permissions.json`、`lib/`、`patches/`、`lang/`、以 `.` 开头的目录/文件；JAR mod 的 `META-INF/`、`lib/`、`*.class`、`mod.json`、`android-permissions.json`。`patches/` 和 `lang/` 继续走各自的补丁/语言通道。
 - 根目录文件：目录 mod 直接放在 mod 根目录（如 `selectedProvinces.txt`）；JAR mod 放在 jar 根部同名条目。
 - 符号链接会被忽略，不会跟随到 mod 目录之外。
 - 整文件覆盖对文本/二进制都适用；同一路径多个 mod 覆盖时，加载顺序最高者生效。

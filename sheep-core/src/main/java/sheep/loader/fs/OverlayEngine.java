@@ -50,6 +50,10 @@ public final class OverlayEngine {
     private static final Set<String> MOD_METADATA_DIRS = Collections.unmodifiableSet(
             new LinkedHashSet<String>(Arrays.asList("lib", "patches", "lang", "scripts", "rules")));
 
+    /** Root-level mod metadata files consumed by the loader; never overlaid as game files. */
+    private static final Set<String> MOD_METADATA_FILES = Collections.unmodifiableSet(
+            new LinkedHashSet<String>(Arrays.asList("mod.json", "android-permissions.json")));
+
     private final SheepLog log;
     private final BaseFileSource baseFiles;
     private final Path cacheDir;
@@ -203,7 +207,7 @@ public final class OverlayEngine {
                         }
                         if (relPath.getNameCount() == 1) {
                             String top = relPath.getFileName().toString();
-                            if ("mod.json".equals(top) || top.startsWith(".")
+                            if (MOD_METADATA_FILES.contains(top) || top.startsWith(".")
                                     || MOD_METADATA_DIRS.contains(top) || RESERVED_ROOTS.contains(top)) {
                                 return FileVisitResult.SKIP_SUBTREE;
                             }
@@ -222,7 +226,7 @@ public final class OverlayEngine {
                     Path relPath = base.relativize(file);
                     if (relPath.getNameCount() == 1) {
                         String top = relPath.getFileName().toString();
-                        if ("mod.json".equals(top) || top.startsWith(".")) {
+                        if (MOD_METADATA_FILES.contains(top) || top.startsWith(".")) {
                             return FileVisitResult.CONTINUE;
                         }
                     }
@@ -339,7 +343,7 @@ public final class OverlayEngine {
                     continue;
                 }
                 // Loader/code metadata is not game content and must never become an overlay target.
-                if ("mod.json".equals(rel) || rel.startsWith("META-INF/") || rel.startsWith("lib/")
+                if (MOD_METADATA_FILES.contains(rel) || rel.startsWith("META-INF/") || rel.startsWith("lib/")
                         || rel.endsWith(".class") || rel.endsWith(".mixins.json")) {
                     continue;
                 }

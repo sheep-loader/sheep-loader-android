@@ -36,6 +36,9 @@ class MobileRuntimeTest {
         boolean permission;
         final List<String> logcat = new ArrayList<String>();
         final List<String> toasts = new ArrayList<String>();
+        final List<String> manifestPermissions = new ArrayList<String>();
+        final List<String> grantedPermissions = new ArrayList<String>();
+        final List<String> requestedPermissions = new ArrayList<String>();
         boolean permissionRequested;
 
         FakePlatform(File modDir, boolean permission) {
@@ -48,6 +51,19 @@ class MobileRuntimeTest {
         @Override public void requestStoragePermission(Object activity) { permissionRequested = true; }
         @Override public void toast(Object activity, String message) { toasts.add(message); }
         @Override public void logcat(String level, String message) { logcat.add(level + ": " + message); }
+        @Override public boolean hasPermission(Object activity, String permission) {
+            return grantedPermissions.contains(permission);
+        }
+        @Override public boolean isPermissionDeclared(Object activity, String permission) {
+            return manifestPermissions.contains(permission);
+        }
+        @Override public void requestPermissions(Object activity, String[] permissions) {
+            if (permissions != null) {
+                for (String permission : permissions) {
+                    requestedPermissions.add(permission);
+                }
+            }
+        }
         @Override public ClassLoader loadDex(String modId, List<byte[]> dexFiles, ClassLoader parent) {
             return TestCodeMod.class.getClassLoader();
         }
@@ -221,6 +237,80 @@ class MobileRuntimeTest {
         String log = new String(Files.readAllBytes(logFile), StandardCharsets.UTF_8);
         assertTrue(log.contains("embeddedCode.dex"), log);
         MobileHooks.onDispose();
+    }
+
+    @Test
+    void requestsDeclaredAndroidPermissionsForEmbeddedDexMods() throws Exception {
+        Path root = tmp.resolve("assets");
+        write(root.resolve("game/Base.txt"), "base");
+        Path modDir = tmp.resolve("sheep-perms");
+        Files.createDirectories(modDir);
+        Path jar = modDir.resolve("perms-code.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.perms\",\"name\":\"Perms\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}");
+            put(z, "android-permissions.json", "{\"permissions\":[\"android.permission.INTERNET\",\"android.permission.ACCESS_NETWORK_STATE\",\"android.permission.CAMERA\",\"android.permission.RECORD_AUDIO\"]}");
+            put(z, "classes.dex", "dex-placeholder");
+            z.putNextEntry(new ZipEntry("lib/helper.dex"));
+            z.write("dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
+            z.closeEntry();
+        }
+        FakeFiles files = new FakeFiles(root.toFile());
+        Gdx.files = files;
+        FakePlatform platform = new FakePlatform(modDir.toFile(), true);
+        platform.manifestPermissions.addAll(Arrays.asList(
+                "android.permission.INTERNET",
+                "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.CAMERA"));
+        platform.grantedPermissions.addAll(Arrays.asList(
+                "android.permission.INTERNET",
+                "android.permission.ACCESS_NETWORK_STATE"));
+        MobileHooks.setPlatform(platform);
+
+        MobileHooks.onGameCreate();
+        SheepMobileRuntime rt = SheepMobileRuntime.get();
+        assertNotNull(rt);
+        assertFalse(rt.isDisabled());
+        assertEquals(Arrays.asList("android.permission.CAMERA"), platform.requestedPermissions);
+        assertTrue(TestCodeMod.embeddedRan, String.valueOf(TestCodeMod.embeddedError));
+        assertEquals("embedded:from-mod", TestCodeMod.embeddedResult);
+        String log = new String(Files.readAllBytes(modDir.resolve(".sheep/logs/latest.log")), StandardCharsets.UTF_8);
+        assertTrue(log.contains("already granted: android.permission.INTERNET"), log);
+        assertTrue(log.contains("android.permission.CAMERA"), log);
+        assertTrue(log.contains("not declared in patched APK manifest"), log);
+        assertTrue(log.contains("android.permission.RECORD_AUDIO"), log);
+        assertNull(rt.overlay().resolve("android-permissions.json"));
+        MobileHooks.onDispose();
+    }
+
+    @Test
+    void resolverValidatesAndroidPermissionsDeclarations() throws Exception {
+        Path modDir = tmp.resolve("resolve-perms");
+        Path noEmbedded = modDir.resolve("no-embed");
+        write(noEmbedded.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.noembed\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+        write(noEmbedded.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
+        Path badPerm = modDir.resolve("bad-perm");
+        write(badPerm.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.bad\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(badPerm.resolve("android-permissions.json"), "{\"permissions\":[\"internet\"]}");
+        Files.createDirectories(badPerm.resolve("lib"));
+        Files.write(badPerm.resolve("lib/helper.dex"), "dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
+        Path absentDex = modDir.resolve("absent-dex");
+        write(absentDex.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.absent\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(absentDex.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
+        Path good = modDir.resolve("good");
+        write(good.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.good\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(good.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
+        Files.createDirectories(good.resolve("lib"));
+        Files.write(good.resolve("lib/helper.dex"), "dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
+
+        Adapter adapter = Adapter.fromJson("{\"adapterId\":\"aoh3-android-1.035\",\"gameVersion\":\"aoh3\",\"exeSha256\":\"android\",\"classHashes\":{\"x\":\"1\"},\"hooks\":[]}");
+        SheepLog log = new SheepLog(tmp.resolve("logs-perms"), "test", false);
+        ModResolution r = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
+        assertEquals(1, r.ordered.size(), r.ordered.toString());
+        assertEquals("perm.good", r.ordered.get(0).id);
+        assertTrue(r.errors.get("perm.noembed").contains("requires embeddedCode.dex"), r.errors.toString());
+        assertTrue(r.errors.get("perm.bad").contains("invalid Android permission"), r.errors.toString());
+        assertTrue(r.errors.get("perm.absent").contains("not found in mod package"), r.errors.toString());
+        log.close();
     }
 
     @Test

@@ -155,6 +155,7 @@ class OverlayEngineTest {
 
         Path dirMod = tmp.resolve("mods/all-dir");
         write(dirMod.resolve("mod.json"), "{\"id\":\"all.dir\",\"version\":\"1.0.0\"}");
+        write(dirMod.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
         write(dirMod.resolve("settings/Settings.txt"), "mod-settings");
         write(dirMod.resolve("selectedProvinces.txt"), "mod-root");
         write(dirMod.resolve("saves/added.txt"), "mod-save-file");
@@ -173,6 +174,7 @@ class OverlayEngineTest {
         Files.createDirectories(jar.getParent());
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
             put(zip, "mod.json", "{\"id\":\"all.jar\",\"version\":\"1.0.0\"}");
+            put(zip, "android-permissions.json", "{\"permissions\":[\"android.permission.INTERNET\"]}");
             put(zip, "jre/release", "jar-jre-marker");
             put(zip, "patches/selectedProvinces.txt.patch.json", "not-json-patch-ignored-on-text");
             put(zip, "patches/settings/Settings.txt.patch.json",
@@ -202,6 +204,7 @@ class OverlayEngineTest {
 
         // Directory-mod metadata stays private to the loader and is never overlaid.
         assertNull(overlay.resolve("mod.json"));
+        assertNull(overlay.resolve("android-permissions.json"));
         assertNull(overlay.resolve("lib/code.class"));
         assertNull(overlay.resolve("patches/saves/slot.json.patch.json"));
         assertNull(overlay.resolve("lang/default.properties"));

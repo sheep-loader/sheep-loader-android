@@ -272,7 +272,7 @@ public final class ApkPatcher {
 
             stage("smali", tStage, start); tStage = System.currentTimeMillis();
             // 4. manifest permissions
-            ManifestPatcher.Result mr = ManifestPatcher.patch(manifestBytes);
+            ManifestPatcher.Result mr = ManifestPatcher.patch(manifestBytes, opts.extraPermissions);
             replacements.put("AndroidManifest.xml", mr.bytes);
             report.addedPermissions.addAll(mr.addedPermissions);
 

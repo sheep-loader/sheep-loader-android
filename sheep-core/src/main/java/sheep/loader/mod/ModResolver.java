@@ -183,14 +183,27 @@ public final class ModResolver {
             boolean codeFailure = false;
             for (String id : sorted) {
                 ModManifest m = candidates.get(id);
-                if (!m.hasCode() && !m.hasEmbeddedCode()) {
+                if (!androidDex && !m.hasCode() && !m.hasEmbeddedCode()) {
                     continue;
                 }
-                String codeError = androidDex
-                        ? (m.hasCode() ? validateAndroidCodeMod(m) : null)
-                        : (m.hasCode() ? validateCodeMod(m, claimedClasses) : null);
-                if (codeError == null) {
-                    codeError = validateEmbeddedCode(m, androidDex);
+                String codeError = null;
+                if (androidDex) {
+                    if (m.hasCode()) {
+                        codeError = validateAndroidCodeMod(m);
+                    }
+                    if (codeError == null && m.hasEmbeddedCode()) {
+                        codeError = validateEmbeddedCode(m, androidDex);
+                    }
+                    if (codeError == null) {
+                        codeError = AndroidPermissions.validate(m);
+                    }
+                } else {
+                    if (m.hasCode()) {
+                        codeError = validateCodeMod(m, claimedClasses);
+                    }
+                    if (codeError == null && m.hasEmbeddedCode()) {
+                        codeError = validateEmbeddedCode(m, androidDex);
+                    }
                 }
                 if (codeError != null) {
                     failed.add(id);

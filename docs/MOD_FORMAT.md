@@ -1,7 +1,7 @@
 # Mod 格式（0.9.3）
 
 
-> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/` 一样不参与 overlay 覆盖。
+> `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/`、根部的 `mod.json` / `android-permissions.json` 一样不参与 overlay 覆盖。
 ## 1. 包形式
 
 `sheep-mod/` 的直接子项中，以下两种会被识别为 mod：
@@ -86,6 +86,24 @@ Mod 可以自带一个 `.jar`（PC）或 `.dex`（Android）作为嵌入代码�
 - 未声明 `embeddedCode` 时调用 API 会抛异常；PC 只声明 `dex` 或 Android 只声明 `jar` 会在解析阶段报错。目录 Mod 中声明为 `embeddedCode.jar` 的 `lib/*.jar` 不会自动加入系统类加载路径，只会通过 API 按需加载。
 - **安全提示**：嵌入代码是任意代码执行能力，加载后拥有当前进程权限；只应运行可信 Mod。加载器不会自动执行，也不对其行为做沙箱隔离。
 
+#### Android 权限声明（`android-permissions.json`）
+
+声明了 `embeddedCode.dex` 的 Android Mod 可以在 Mod 根目录（目录 Mod 根目录，或 JAR Mod 根部条目）额外放置 `android-permissions.json`，声明自己需要加载器向系统申请的 Android 权限：
+
+```json
+{
+  "permissions": [
+    "android.permission.INTERNET",
+    "android.permission.ACCESS_NETWORK_STATE"
+  ]
+}
+```
+
+- 权限名必须是 `android.permission.<大写名称>`；只允许声明了 `embeddedCode.dex` 的 Mod 使用。未声明 `embeddedCode.dex`、文件 JSON 非法或权限名非法时，该 Mod 会在解析阶段被禁用；`android-permissions.json` 属于 Mod 元数据，不会成为 overlay 内容。
+- 加载器启动时汇总所有已启用 Mod 的声明，检查改包后 APK 的 `AndroidManifest.xml`：尚未授予且已在 Manifest 声明的权限会通过游戏 Activity 申请（如 `CAMERA`、`RECORD_AUDIO` 等危险权限会弹出系统授权框）；`INTERNET`、`ACCESS_NETWORK_STATE` 属于安装期普通权限，只需 Manifest 声明。未在改包 APK Manifest 声明的权限会记录警告并跳过。
+- Patcher 改包时默认在 Manifest 中加入 `INTERNET`、`ACCESS_NETWORK_STATE`（以及存储权限）；若 Mod 声明其它权限，需要用 `sheep-mobile-patcher patch <apk> --permission android.permission.CAMERA` 重新改包并在文件中声明，才能由加载器申请（详见 [MOBILE.md](MOBILE.md)）。
+- 权限是应用进程级能力，不会按 Mod 隔离，也无法在运行时单独收回；只应声明实际需要的权限并只运行可信 Mod。声明权限不会让加载器自动执行嵌入代码。
+
 ## 3. 解析、依赖与排序
 
 规则与 0.1.0 一致，新增 Mixin 校验：
@@ -98,6 +116,7 @@ Mod 可以自带一个 `.jar`（PC）或 `.dex`（Android）作为嵌入代码�
    - 入口类存在（有入口时）；
    - Mixin 配置资源存在于代码 jar 根部；
    - 不允许打包 `sheep/loader/**`；除 `sheep.api` 本身外不允许打包 `sheep/api/**`；
+   - `embeddedCode` 平台文件存在且文件头合法，`android-permissions.json` 格式合法且仅用于声明了 `embeddedCode.dex` 的 Mod；
    - 同一 mod 内类重复、或与更早加载的 mod 类名重复 → 该 mod 禁用并重新排序。
 6. 最终顺序 `ordered` 从低到高；越靠后优先级越高；覆盖层文件、补丁、Mixin/入口初始化均按此顺序处理。
 

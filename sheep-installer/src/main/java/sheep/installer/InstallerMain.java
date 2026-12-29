@@ -136,6 +136,7 @@ public final class InstallerMain {
         List<String> flags = new ArrayList<String>();
         List<String> positional = new ArrayList<String>();
         List<String> disableMods = new ArrayList<String>();
+        List<String> mobilePermissions = new ArrayList<String>();
         for (int i = 1; i < args.length; i++) {
             String a = args[i];
             if ("--purge".equals(a) || "--help".equals(a) || "-h".equals(a) || "--json".equals(a)
@@ -150,7 +151,7 @@ public final class InstallerMain {
                     || "--index".equals(a) || "--key".equals(a) || "--public-key".equals(a)
                     || "--type".equals(a) || "--id".equals(a) || "--output-dir".equals(a)
                     || "--ks".equals(a) || "--ks-pass".equals(a) || "--key-alias".equals(a)
-                    || "--mod-dir".equals(a) || "--patcher".equals(a)) {
+                    || "--mod-dir".equals(a) || "--patcher".equals(a) || "--permission".equals(a)) {
                 if (i + 1 >= args.length) {
                     throw new UsageException("missing value for " + a);
                 }
@@ -160,6 +161,8 @@ public final class InstallerMain {
                     for (String id : val.split(",")) {
                         if (!id.trim().isEmpty()) disableMods.add(id.trim());
                     }
+                } else if ("--permission".equals(key)) {
+                    if (!val.trim().isEmpty()) mobilePermissions.add(val.trim());
                 } else {
                     values.put(key, val);
                 }
@@ -199,6 +202,9 @@ public final class InstallerMain {
                 values.put("--key-alias", a.substring("--key-alias=".length()));
             } else if (a.startsWith("--mod-dir=")) {
                 values.put("--mod-dir", a.substring("--mod-dir=".length()));
+            } else if (a.startsWith("--permission=")) {
+                String val = a.substring("--permission=".length()).trim();
+                if (!val.isEmpty()) mobilePermissions.add(val);
             } else if (a.startsWith("--patcher=")) {
                 values.put("--patcher", a.substring("--patcher=".length()));
             } else if (a.startsWith("--lang=")) {
@@ -292,7 +298,7 @@ public final class InstallerMain {
             return ModTools.importWorkshop(gameDir, flags.contains("--force"), System.out);
         }
         if ("mobile".equals(command)) {
-            return runMobile(positional, values, flags);
+            return runMobile(positional, values, flags, mobilePermissions);
         }
         if (!positional.isEmpty()) {
             throw new UsageException("unexpected positional argument: " + positional.get(0));
@@ -400,6 +406,7 @@ public final class InstallerMain {
         out.println("  mobile info <apk>                Check an Android AoH3 APK (hooks, PairIP state, version)");
         out.println("  mobile patch <apk> [-o out.apk] [--dry-run]  Build a patched, signed APK with the sheep mobile runtime");
         out.println("                 [--ks <keystore> --ks-pass <pw> --key-alias <alias>] [--mod-dir <android path>]");
+        out.println("                 [--permission android.permission.CAMERA]...  Declare extra permissions in the patched APK");
         out.println("  mobile pack-mod <mod.jar> [-o out.jar]      Convert a JVM code-mod jar into an Android DEX mod jar");
         out.println("                 (uses sheep-mobile-patcher.jar next to this installer, or --patcher <file>)");
         out.println("  uninstall    [--purge]           Remove sheep-mod/.sheep (--purge removes all of sheep-mod)");
@@ -447,7 +454,8 @@ public final class InstallerMain {
     }
 
     /** Forwards to the sibling sheep-mobile-patcher.jar (desktop tool; no game files are included). */
-    private static int runMobile(List<String> positional, Map<String, String> values, List<String> flags) throws Exception {
+    private static int runMobile(List<String> positional, Map<String, String> values, List<String> flags,
+                                 List<String> extraPermissions) throws Exception {
         if (positional.isEmpty()) {
             throw new UsageException("mobile expects: info <apk> | patch <apk> [options] | pack-mod <jar> [-o out]");
         }
@@ -488,6 +496,12 @@ public final class InstallerMain {
             if (values.containsKey("--mod-dir")) {
                 cmd.add("--mod-dir");
                 cmd.add(values.get("--mod-dir"));
+            }
+            if (extraPermissions != null) {
+                for (String permission : extraPermissions) {
+                    cmd.add("--permission");
+                    cmd.add(permission);
+                }
             }
             if (flags.contains("--dry-run")) {
                 cmd.add("--dry-run");

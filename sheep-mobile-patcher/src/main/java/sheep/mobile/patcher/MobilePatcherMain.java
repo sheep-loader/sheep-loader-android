@@ -66,6 +66,10 @@ public final class MobilePatcherMain {
                         o.keyAlias = need(args, ++i, a);
                     } else if ("--mod-dir".equals(a)) {
                         o.modDir = need(args, ++i, a);
+                    } else if ("--permission".equals(a)) {
+                        o.extraPermissions.add(need(args, ++i, a));
+                    } else if (a.startsWith("--permission=")) {
+                        o.extraPermissions.add(a.substring("--permission=".length()));
                     } else if ("--dry-run".equals(a)) {
                         o.dryRun = true;
                     } else if ("--quiet".equals(a)) {
@@ -132,7 +136,8 @@ public final class MobilePatcherMain {
         out.println("Usage:");
         out.println("  sheep-mobile-patcher info <game.apk>");
         out.println("  sheep-mobile-patcher patch <game.apk> [-o out.apk] [--ks file --ks-pass pass --key-alias alias]");
-        out.println("                                       [--mod-dir /storage/emulated/0/sheep-mod] [--dry-run]");
+        out.println("                                       [--mod-dir /storage/emulated/0/sheep-mod]");
+        out.println("                                       [--permission android.permission.CAMERA]... [--dry-run]");
         out.println("  sheep-mobile-patcher pack-mod <mod.jar> [-o out-android.jar]");
         out.println("  sheep-mobile-patcher gui          (also opens when run with no arguments)");
         out.println("  sheep-mobile-patcher version");

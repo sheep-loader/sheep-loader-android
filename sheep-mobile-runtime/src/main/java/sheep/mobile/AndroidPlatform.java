@@ -23,6 +23,7 @@ import java.util.List;
 public final class AndroidPlatform implements MobilePlatform {
     public static final String TAG = "SheepMobile";
     private static final int REQUEST_STORAGE = 0x5348;
+    private static final int REQUEST_MOD_PERMISSIONS = 0x5349;
 
     @Override
     public File modDir() {
@@ -124,6 +125,57 @@ public final class AndroidPlatform implements MobilePlatform {
                 Log.i(TAG, message);
             }
         } catch (Throwable ignored) {
+        }
+    }
+
+    @Override
+    public boolean hasPermission(Object activity, String permission) {
+        try {
+            Context ctx = context(activity);
+            if (ctx == null) {
+                return false;
+            }
+            if (Build.VERSION.SDK_INT < 23) {
+                return true;
+            }
+            return ctx.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    public boolean isPermissionDeclared(Object activity, String permission) {
+        try {
+            Context ctx = context(activity);
+            if (ctx == null) {
+                return false;
+            }
+            android.content.pm.PackageInfo info = ctx.getPackageManager().getPackageInfo(
+                    ctx.getPackageName(), PackageManager.GET_PERMISSIONS);
+            String[] requested = info.requestedPermissions;
+            if (requested != null) {
+                for (String p : requested) {
+                    if (permission.equals(p)) {
+                        return true;
+                    }
+                }
+            }
+            return false;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    @Override
+    public void requestPermissions(Object activity, String[] permissions) {
+        try {
+            Context ctx = context(activity);
+            if (ctx instanceof Activity && permissions != null && permissions.length > 0) {
+                ((Activity) ctx).requestPermissions(permissions, REQUEST_MOD_PERMISSIONS);
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "Unable to request mod permissions", t);
         }
     }
 

@@ -56,13 +56,14 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 | `-o, --output <apk>` | 输出路径；默认 `<输入>-sheep.apk`；不允许与输入相同 |
 | `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有 keystore；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
 | `--mod-dir <path>` | 手机上的 mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
+| `--permission <android.permission.NAME>` | 可重复；把 Mod 可能声明的额外权限写入改包后的 `AndroidManifest.xml`（如 `--permission android.permission.CAMERA`）；`sheep-cli mobile patch` 同样支持并转发 |
 | `--dry-run` | 只做检查，不写输出 |
 
 输出 APK 会：
 
 - 把 33 个目标方法重命名为 `sheep$orig$<方法名>`，追加同名包装方法调用 `sheep.mobile.MobileHooks`；
 - 加入运行时 DEX（`classes2.dex` 等）和标记 `META-INF/sheep-mobile.json`；
-- 在 `AndroidManifest.xml` 中加入 `MANAGE_EXTERNAL_STORAGE`、`READ_EXTERNAL_STORAGE(maxSdk=32)`、`WRITE_EXTERNAL_STORAGE(maxSdk=29)` 和 `requestLegacyExternalStorage="true"`；
+- 在 `AndroidManifest.xml` 中加入 `MANAGE_EXTERNAL_STORAGE`、`READ_EXTERNAL_STORAGE(maxSdk=32)`、`WRITE_EXTERNAL_STORAGE(maxSdk=29)`、`INTERNET`、`ACCESS_NETWORK_STATE`、可选 `--permission` 权限，以及 `requestLegacyExternalStorage="true"`；
 - 使用 `apksig` 做 APK Signature Scheme v2 重签名（minSdk 26 / Android 8.0+ 不需要 v1；`apksigner verify` 已验证通过）。
 
 **安装前必须卸载旧版**（签名密钥不同；官方版或其它 testkey 改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。
@@ -79,9 +80,10 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 ```text
 /storage/emulated/0/sheep-mod/
 ├─ <mod-id>/mod.json                  # 数据 mod 文件夹
+├─ <mod-id>/android-permissions.json  # 可选：embeddedCode.dex Mod 的 Android 权限声明
 ├─ <mod-id>/patches/...               # JSON 补丁
 ├─ <mod-id>/game/...  map/...  ui/... # 覆盖文件（游戏内相对路径）
-├─ <name>.jar                         # DEX 代码 mod（内含 mod.json + classes.dex）
+├─ <name>.jar                         # DEX 代码 mod（内含 mod.json + classes.dex，可选 lib/*.dex）
 ├─ sheep-mobile.properties            # 可选：safeMode=true / disabledMods=id1,id2
 ├─ config.json                        # 可选：与桌面相同的 disabled / order（兼容）
 └─ .sheep/
@@ -109,6 +111,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 - 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
 - **嵌入 DEX 按需执行（`embeddedCode.dex`）**：Mod 可在 `mod.json` 显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
+- **Android 权限声明（`android-permissions.json`）**：声明了 `embeddedCode.dex` 的 Mod 可在 Mod 根目录（目录 Mod 根部或 JAR 根部条目）放置 `android-permissions.json`，例如 `{"permissions":["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"]}`。加载器解析时校验格式与权限名，启动时汇总所有启用 Mod 的声明，对改包 APK Manifest 中已声明但尚未授予的权限通过游戏 Activity 请求；未在 Manifest 声明的权限会警告跳过，未声明 `embeddedCode.dex` 却带该文件的 Mod 会被禁用。`INTERNET`/`ACCESS_NETWORK_STATE` 已由 patcher 默认加入 Manifest；其它危险权限（如 `CAMERA`）需用 `patch --permission android.permission.CAMERA` 对**原始 APK** 重新改包（旧版 patched APK 不含联网等新默认权限，也需要重新改包）。权限是应用级能力，不按 Mod 隔离；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Android 权限声明一节。
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
