@@ -2,7 +2,7 @@
 target/
 **/target/
 build/
-dist/
+release/
 *.class
 
 # Generated runtime DEX (built by scripts/build-mobile-runtime.sh)

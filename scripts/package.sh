@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 VERSION="0.9.3"
 NAME="sheep-loader-${VERSION}"
-DIST="${ROOT}/dist/${NAME}"
+RELEASE_DIR="${ROOT}/release/${NAME}"
 
 PC_ONLY=0
 if [ "${1:-}" = "--pc-only" ] || [ "${SHEEP_PACKAGE_PC_ONLY:-0}" = "1" ]; then
@@ -52,45 +52,45 @@ else
   "${MVN}" -q -B package
 fi
 
-rm -rf "${DIST}"
-mkdir -p "${DIST}/payload/loader" "${DIST}/payload/api" "${DIST}/payload/adapters" "${DIST}/payload/lib" "${DIST}/docs"
+rm -rf "${RELEASE_DIR}"
+mkdir -p "${RELEASE_DIR}/payload/loader" "${RELEASE_DIR}/payload/api" "${RELEASE_DIR}/payload/adapters" "${RELEASE_DIR}/payload/lib" "${RELEASE_DIR}/docs"
 
-cp sheep-installer/target/sheep-installer.jar "${DIST}/sheep-installer.jar"
+cp sheep-installer/target/sheep-installer.jar "${RELEASE_DIR}/sheep-installer.jar"
 if [ "$PC_ONLY" != "1" ]; then
-  cp sheep-mobile-patcher/target/sheep-mobile-patcher.jar "${DIST}/sheep-mobile-patcher.jar"
+  cp sheep-mobile-patcher/target/sheep-mobile-patcher.jar "${RELEASE_DIR}/sheep-mobile-patcher.jar"
 fi
-cp sheep-loader/target/sheep-agent.jar "${DIST}/payload/loader/sheep-agent.jar"
-cp sheep-api/target/sheep-api.jar "${DIST}/payload/api/sheep-api.jar"
-cp adapters/*.json "${DIST}/payload/adapters/"
-cp runtime-libs/*.jar "${DIST}/payload/lib/"
-cp scripts/install.bat scripts/uninstall.bat scripts/install.sh scripts/uninstall.sh "${DIST}/"
-chmod +x "${DIST}/install.sh" "${DIST}/uninstall.sh"
-cp README.md LICENSE LICENSE-CLOSED-SOURCE.md "${DIST}/"
+cp sheep-loader/target/sheep-agent.jar "${RELEASE_DIR}/payload/loader/sheep-agent.jar"
+cp sheep-api/target/sheep-api.jar "${RELEASE_DIR}/payload/api/sheep-api.jar"
+cp adapters/*.json "${RELEASE_DIR}/payload/adapters/"
+cp runtime-libs/*.jar "${RELEASE_DIR}/payload/lib/"
+cp scripts/install.bat scripts/uninstall.bat scripts/install.sh scripts/uninstall.sh "${RELEASE_DIR}/"
+chmod +x "${RELEASE_DIR}/install.sh" "${RELEASE_DIR}/uninstall.sh"
+cp README.md LICENSE LICENSE-CLOSED-SOURCE.md "${RELEASE_DIR}/"
 if [ "$PC_ONLY" = "1" ]; then
   for doc in docs/*.md; do
     [ "$(basename "$doc")" = "MOBILE.md" ] && continue
-    cp "$doc" "${DIST}/docs/"
+    cp "$doc" "${RELEASE_DIR}/docs/"
   done
 else
-  cp docs/*.md "${DIST}/docs/"
+  cp docs/*.md "${RELEASE_DIR}/docs/"
 fi
-printf '%s\n' "${VERSION}" > "${DIST}/VERSION"
+printf '%s\n' "${VERSION}" > "${RELEASE_DIR}/VERSION"
 
-find "${DIST}" -name '*.tmp' -delete
+find "${RELEASE_DIR}" -name '*.tmp' -delete
 
 if [ "$PC_ONLY" = "1" ]; then
-  python3 scripts/verify-release.py "${DIST}" --pc-only
+  python3 scripts/verify-release.py "${RELEASE_DIR}" --pc-only
   ARCHIVE_BASE="sheep-loader-${VERSION}-pc-only"
   SOURCE_PREFIX="sheep-loader-${VERSION}-pc-only"
 else
-  python3 scripts/verify-release.py "${DIST}"
+  python3 scripts/verify-release.py "${RELEASE_DIR}"
   ARCHIVE_BASE="sheep-loader-android-${VERSION}"
   SOURCE_PREFIX="sheep-loader-android-${VERSION}"
 fi
-echo "[package] ${DIST}"
+echo "[package] ${RELEASE_DIR}"
 
 python3 scripts/make_release_archive.py \
-  --dist dist \
+  --release-dir release \
   --folder "${NAME}" \
   --binary "${ARCHIVE_BASE}.zip" \
   --source "${ARCHIVE_BASE}-src.zip" \

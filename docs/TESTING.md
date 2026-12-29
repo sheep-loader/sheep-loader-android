@@ -8,13 +8,13 @@
 cd sheep-loader-android
 ./mvnw -B clean test
 bash scripts/package.sh
-python3 scripts/verify-release.py dist/sheep-loader-<version>
+python3 scripts/verify-release.py release/sheep-loader-<version>
 python3 scripts/generate-api-html.py --check
 ```
 
 通过标准：
 - Maven 干净构建与全部测试通过（含 `sheep-core` 模块测试、`GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`、`EasterEgg8218Test`、`UpdateCheckerTest`、安装/回滚/卸载与签名/校验测试，以及手机端 `MobileRuntimeTest` / patcher 离线测试；`GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` 在提供 `SHEEP_TEST_GAME_FIXTURES` 或 `-Dsheep.test.game.fixtures` 时执行，否则 skipped；`ApkPatcherIntegrationTest` 需提供 `-Dsheep.test.apk=<path>` 才执行，否则跳过）。
-- `bash scripts/package.sh` 全量模式生成运行时 DEX、组装 `dist/sheep-loader-<version>/`、自动运行 `verify-release.py` 并生成 `sheep-loader-android-<version>.zip` + `.sha256`、`sheep-loader-android-<version>-src.zip` + `.sha256`；只有指定 `--pc-only` 时才跳过手机端产物。
+- `bash scripts/package.sh` 全量模式生成运行时 DEX、组装 `release/sheep-loader-<version>/`、自动运行 `verify-release.py` 并生成 `sheep-loader-android-<version>.zip` + `.sha256`、`sheep-loader-android-<version>-src.zip` + `.sha256`；只有指定 `--pc-only` 时才跳过手机端产物。
 - `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`。
 - `python3 scripts/generate-api-html.py --check` 输出 `[site-check] OK`。
 - 对真实 APK 的 patcher 集成测试（`-Dsheep.test.apk=...`）与真机验收由测试者手动执行并记录。
@@ -161,15 +161,15 @@ python3 scripts/generate-api-html.py --check
   - `MixinMenuManager` 注入成功；自定义 HUD 叠加层经实机截图确认显示在原版界面之上；`EconomyIncomeEvent` 在旧构建场景加载时实际触发；整屏替换/原生菜单压制 API 已实现并通过 Mixin 注入，但完整交互验收仍需后续手动验证，默认示例不启用。
 - 2024-10-21 旧构建回归：加载器 0.2.0 + Mixin 子系统 + 示例 mod 通过启动验证（0.2.1 仅增加纯数据语言覆盖层，未再次启动游戏）。
 - 0.5.1 新增功能（GUI 管理器、多语言界面、更新检查、日志捕获、CLI 参数、扩展核心 Hook、安全模式与启动恢复、诊断 CLI、sheep-api 新事件/访问器/动作/字体等）只做了主机侧单元测试、离线字节码校验、CLI 和本地 HTTP 更新源验证，**未启动游戏实机验证**（按约定不再自动启动游戏）。
-- 0.5.1 发布包 SHA-256 见 `dist/sheep-loader-0.5.1-windows-linux.zip.sha256`。
+- 0.5.1 发布包 SHA-256 见 `release/sheep-loader-0.5.1-windows-linux.zip.sha256`。
 - 0.8.5 新能力主机侧验证：Maven 53 个测试全部通过（新增 `ScriptRuntimeTest`：脚本清单读取、目录/JAR 脚本资源、Nashorn 注册事件并取消宣战；`NativeMenuButtonRegistryTest`：ASM 生成原生按钮子类并执行回调）；`HookTransformerTest`/`AdapterGeneratorTest` 覆盖三个构建的 22 个目标类 / 67 条 Hook；`GameContractTest` 扩充 AI/战斗/和平条约/事件触发与结果/原生按钮构造契约；`preflight` 实测能报告无效 JSON 补丁诊断与多 mod 加载顺序冲突；`examples/example-script-mod` 通过 `check-mod`；脚本运行时与原生按钮注入尚未实机验证。
 - 0.9.0 主机侧验证：Maven 56 个测试全部通过（新增 `RuleEngineTest`、`SelfTestTest`、脚本沙箱/Nashorn 测试、ModManagerData 排序测试等）；CLI 实测 `new-mod` 四类型、`check-mod` 脚本/规则示例（0 overlay candidate）、`install-mod`/`registry-install`（含 sha256 校验拒绝）、`keygen`/`sign-mod`/`verify-mod`（篡改后验签失败）、`portable --dry-run`、安装备份/`rollback` 往返与 `doctor` 均符合预期；`preflight` 对非法 JSON 覆盖结果报错；`report` 包含 `workshop.txt`/恢复/备份/自测条目；手机端 `sheep-mobile-patcher` 测试通过（独立 GUI 编译通过，未在桌面/真机上点击验证）。
-- 0.9.0 发布包 SHA-256 见 `dist/sheep-loader-0.9.0-windows-linux.zip.sha256`；Steam 正版目录 `Age_of_History_3_steam/` 已完成安装（`launchFile=game.jar`、`adapter=aoh3-win32-20261219`），`doctor` 返回 `Result: OK`；当时未自动启动游戏，这些功能后续已由作者与多名测试者完成长时间实机验证（见文末 0.9.3 记录）。
+- 0.9.0 发布包 SHA-256 见 `release/sheep-loader-0.9.0-windows-linux.zip.sha256`；Steam 正版目录 `Age_of_History_3_steam/` 已完成安装（`launchFile=game.jar`、`adapter=aoh3-win32-20261219`），`doctor` 返回 `Result: OK`；当时未自动启动游戏，这些功能后续已由作者与多名测试者完成长时间实机验证（见文末 0.9.3 记录）。
 - 0.9.1 版本同步验证：Maven 58 个测试全部通过；加载器/API/安装器/适配器/示例/文档/函数表站点版本号统一为 0.9.1；未重新打发布包。
 - 0.9.2 彩蛋验证：Maven 61 个测试全部通过；新增 `name="8218"` + `rainfall=true` 元数据解析、触发条件匹配和 8218 模态窗口 overlay 测试；版本号统一为 0.9.2；未重新打发布包。
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
-- Android 0.9.3 同步验证：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `dist/sheep-loader-0.9.3/`，发布守卫通过（37 files，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。
+- Android 0.9.3 同步验证：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `release/sheep-loader-0.9.3/`，发布守卫通过（37 files，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。
 - 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行与 Android 改包/运行，未发现问题；此前“待手动验收/待真机验收”状态已更新（见 [PLATFORMS.md](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。
 
 ---

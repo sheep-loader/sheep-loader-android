@@ -11,7 +11,7 @@
 ```bash
 cd sheep-loader-android
 ./mvnw clean test                # 干净构建 + 全部单元测试（PC 共享模块 + 手机运行时 + patcher 离线测试）
-bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 dist/sheep-loader-0.9.3 → 发布守卫 → 生成 zip/校验文件
+bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 release/sheep-loader-0.9.3 → 发布守卫 → 生成 zip/校验文件
 bash scripts/package.sh --pc-only  # 可选：只构建 PC 共享基线模块（不生成 DEX，不包含手机端 jar 与 docs/MOBILE.md）
 python3 scripts/generate-api-html.py          # 重新生成 site/sheep-api/ 函数表网页与 api-contract.json
 python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码一致（CI 会运行）
@@ -108,7 +108,7 @@ done
 
 发布守卫 `scripts/verify-release.py` 会检查所有文件/apk/jar：拒绝游戏目录、`aoc/**`/`com/badlogic/**` 游戏类、图片/音频/字体等游戏资产、未授权的 `.apk`/`.dex`；只允许白名单内的第三方运行库（`org/spongepowered/**`、`org/objectweb/asm/**`），并校验 `sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`。全量打包还要求存在 `docs/MOBILE.md` 与 `sheep-mobile-patcher.jar`；`--pc-only` 模式跳过这两项。发布包不得包含 `examples/`；`docs/*.md` 会被全部复制进发布包，因此文档内链按仓库相对路径编写。
 
-`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `dist/` 生成：
+`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `release/` 生成：
 
 - 全量模式：`sheep-loader-android-0.9.3.zip` + `.sha256` 与 `sheep-loader-android-0.9.3-src.zip` + `.sha256`
 - `--pc-only` 模式：`sheep-loader-0.9.3-pc-only.zip` + `.sha256` 与 `sheep-loader-0.9.3-pc-only-src.zip` + `.sha256`
@@ -116,7 +116,7 @@ done
 主要目录：
 
 ```text
-dist/sheep-loader-0.9.3/
+release/sheep-loader-0.9.3/
 ├─ sheep-installer.jar / sheep-mobile-patcher.jar
 ├─ install.bat|sh / uninstall.bat|sh / README.md / LICENSE* / VERSION
 ├─ payload/{loader,api,lib,adapters}/...

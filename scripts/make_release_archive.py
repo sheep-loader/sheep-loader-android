@@ -2,7 +2,7 @@
 """Create release zip + .sha256 + source zip + .sha256 from a packaged directory.
 
 Usage:
-  python3 scripts/make_release_archive.py --dist dist --folder sheep-loader-0.9.3 \
+  python3 scripts/make_release_archive.py --release-dir release --folder sheep-loader-0.9.3 \
       --binary sheep-loader-0.9.3-windows-linux.zip --source sheep-loader-0.9.3-src.zip
 
 The binary archive contains the packaged folder (e.g. sheep-loader-0.9.3/...).
@@ -31,8 +31,8 @@ def write_sha256(path):
     return sidecar
 
 
-def zip_directory(dist_dir, folder_name, out_path):
-    base = dist_dir / folder_name
+def zip_directory(release_dir, folder_name, out_path):
+    base = release_dir / folder_name
     if not base.is_dir():
         raise SystemExit(f"release folder not found: {base}")
     with zipfile.ZipFile(out_path, "w", zipfile.ZIP_DEFLATED) as zf:
@@ -41,14 +41,14 @@ def zip_directory(dist_dir, folder_name, out_path):
             dirs.sort()
             files.sort()
             dirpath = Path(dirpath)
-            rel_dir = dirpath.relative_to(dist_dir).as_posix()
+            rel_dir = dirpath.relative_to(release_dir).as_posix()
             if rel_dir != folder_name:
                 zf.writestr(zipfile.ZipInfo(rel_dir + "/"), "")
             for name in files:
                 full = dirpath / name
                 if not full.is_file():
                     continue
-                rel = full.relative_to(dist_dir).as_posix()
+                rel = full.relative_to(release_dir).as_posix()
                 zf.write(full, rel)
 
 
@@ -75,18 +75,18 @@ def zip_source(root, prefix, out_path):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--dist", required=True, help="dist directory containing the packaged folder")
-    parser.add_argument("--folder", required=True, help="packaged folder name inside dist")
+    parser.add_argument("--release-dir", required=True, help="release directory containing the packaged folder")
+    parser.add_argument("--folder", required=True, help="packaged folder name inside release")
     parser.add_argument("--binary", required=True, help="binary release zip file name")
     parser.add_argument("--source", required=True, help="source release zip file name")
     parser.add_argument("--source-prefix", default=None, help="top-level folder in source zip (default: folder)")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
-    dist_dir = (root / args.dist).resolve() if not os.path.isabs(args.dist) else Path(args.dist)
-    binary_zip = dist_dir / args.binary
-    source_zip = dist_dir / args.source
-    zip_directory(dist_dir, args.folder, binary_zip)
+    release_dir = (root / args.release_dir).resolve() if not os.path.isabs(args.release_dir) else Path(args.release_dir)
+    binary_zip = release_dir / args.binary
+    source_zip = release_dir / args.source
+    zip_directory(release_dir, args.folder, binary_zip)
     write_sha256(binary_zip)
     zip_source(root, args.source_prefix or args.folder, source_zip)
     write_sha256(source_zip)
