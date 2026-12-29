@@ -14,9 +14,9 @@ jobs:
     name: Clean test and site check (JDK 17)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -81,7 +81,7 @@ jobs:
           ls -l dist/sheep-loader-android-0.9.3.zip dist/sheep-loader-android-0.9.3-src.zip
 
       - name: Upload release archive artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: sheep-loader-android-release
           path: |

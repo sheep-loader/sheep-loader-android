@@ -8,13 +8,20 @@ import sheep.loader.mod.ModConfig;
 import sheep.loader.mod.ModManifest;
 import sheep.loader.mod.ModResolution;
 import sheep.loader.mod.ModResolver;
+import sheep.loader.mod.ModSignature;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.Signature;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -335,6 +342,63 @@ class ModResolverTest {
         ModResolution resolved = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), disableTarget, log2);
         assertEquals(Arrays.asList("mod.a"), ids(resolved));
         assertTrue(resolved.errors.isEmpty(), resolved.errors.toString());
+        log2.close();
+    }
+
+    @Test
+    void verifiesOptionalDetachedSignaturesAndRejectsTamperedSignedMods() throws Exception {
+        Path signed = dataMod("signed", "mod.signed", "1.0.0", "author:'Alice'");
+        KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
+        generator.initialize(2048);
+        KeyPair keys = generator.generateKeyPair();
+        byte[] manifest = ModSignature.manifestBytes(signed);
+        Signature signer = Signature.getInstance("SHA256withRSA");
+        signer.initSign(keys.getPrivate());
+        signer.update(manifest);
+        byte[] signature = signer.sign();
+        char[] digits = "0123456789abcdef".toCharArray();
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(manifest);
+        StringBuilder sha = new StringBuilder();
+        for (byte b : digest) {
+            sha.append(digits[(b & 0xFF) >>> 4]).append(digits[b & 0x0F]);
+        }
+        String sidecar = "sheep-mod-signature v1\n"
+                + "algorithm=SHA256withRSA\n"
+                + "sha256=" + sha + "\n"
+                + "signature=" + Base64.getEncoder().encodeToString(signature) + "\n"
+                + "publicKey=" + Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()) + "\n";
+        Files.write(Paths.get(signed.toString() + ".sheep.sig"), sidecar.getBytes(StandardCharsets.UTF_8));
+        dataMod("unsigned", "mod.unsigned", "1.0.0", "");
+
+        SheepLog log = newLog();
+        ModResolution ok = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertTrue(ok.errors.isEmpty(), ok.errors.toString());
+        ModSignature.Result verified = ok.signatureFor("mod.signed");
+        assertNotNull(verified);
+        assertTrue(verified.signed);
+        assertTrue(verified.valid);
+        assertNotNull(verified.fingerprint);
+        ModSignature.Result unsig = ok.signatureFor("mod.unsigned");
+        assertNotNull(unsig);
+        assertFalse(unsig.signed);
+        boolean authorSeen = false;
+        for (ModManifest m : ok.ordered) {
+            if ("mod.signed".equals(m.id)) {
+                assertEquals("Alice", m.author);
+                authorSeen = true;
+            }
+        }
+        assertTrue(authorSeen);
+        log.close();
+
+        // Modify a signed mod file: manifest hash no longer matches and the mod is rejected.
+        Files.write(signed.resolve("mod.json"),
+                "{id:'mod.signed', version:'1.0.0', author:'Alice', name:'tampered'}".getBytes(StandardCharsets.UTF_8));
+        SheepLog log2 = newLog();
+        ModResolution bad = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log2);
+        assertTrue(bad.errors.get("mod.signed").contains("signature invalid"), bad.errors.toString());
+        assertTrue(bad.errors.get("mod.signed").contains("manifest hash mismatch"), bad.errors.toString());
+        assertNotNull(bad.signatureFor("mod.unsigned"));
         log2.close();
     }
 

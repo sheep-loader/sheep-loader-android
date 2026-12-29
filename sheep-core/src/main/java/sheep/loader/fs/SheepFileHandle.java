@@ -5,6 +5,7 @@ import com.badlogic.gdx.files.FileHandle;
 import sheep.loader.util.FileUtil;
 
 import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.File;
 import java.io.FileFilter;
 import java.io.FilenameFilter;
@@ -91,13 +92,22 @@ final class SheepFileHandle extends FileHandle {
     @Override
     public File file() {
         OverlayEngine.ResolvedFile r = resolved();
-        return r != null ? r.path.toFile() : delegate.file();
+        if (r != null) {
+            if (r.path != null) {
+                return r.path.toFile();
+            }
+            throw new UnsupportedOperationException("Overlay resource is memory-backed and has no plaintext file path: " + rel);
+        }
+        return delegate.file();
     }
 
     @Override
     public InputStream read() {
         OverlayEngine.ResolvedFile r = resolved();
         if (r != null) {
+            if (r.data != null) {
+                return new ByteArrayInputStream(r.data);
+            }
             try {
                 return Files.newInputStream(r.path);
             } catch (IOException e) {
@@ -116,6 +126,9 @@ final class SheepFileHandle extends FileHandle {
     public byte[] readBytes() {
         OverlayEngine.ResolvedFile r = resolved();
         if (r != null) {
+            if (r.data != null) {
+                return r.data.clone();
+            }
             try {
                 return Files.readAllBytes(r.path);
             } catch (IOException e) {
@@ -151,11 +164,7 @@ final class SheepFileHandle extends FileHandle {
     public long length() {
         OverlayEngine.ResolvedFile r = resolved();
         if (r != null) {
-            try {
-                return Files.size(r.path);
-            } catch (IOException e) {
-                return 0L;
-            }
+            return r.length();
         }
         if (overlay.isVirtualDirectory(rel)) {
             return 0L;
@@ -167,6 +176,9 @@ final class SheepFileHandle extends FileHandle {
     public long lastModified() {
         OverlayEngine.ResolvedFile r = resolved();
         if (r != null) {
+            if (r.data != null) {
+                return System.currentTimeMillis();
+            }
             try {
                 return Files.getLastModifiedTime(r.path).toMillis();
             } catch (IOException e) {

@@ -12,6 +12,7 @@ import sheep.loader.api.ModInitializer;
 import sheep.loader.crypto.EncryptedArchiveHandler;
 import sheep.loader.crypto.EncryptedModSupport;
 import sheep.loader.fs.OverlayEngine;
+import sheep.loader.fs.OverlayFileHandle;
 import sheep.loader.fs.SheepFiles;
 import sheep.loader.log.SheepLog;
 import sheep.loader.mod.AndroidPermissions;
@@ -598,8 +599,8 @@ public final class SheepMobileRuntime {
             return null;
         }
         try {
-            Path resolved = overlay.resolveForLoad(path);
-            return resolved == null ? null : new FileHandle(resolved.toFile());
+            OverlayEngine.ResolvedFile resolved = overlay.resolveEntry(path);
+            return OverlayFileHandle.wrap(resolved, path);
         } catch (Throwable t) {
             if (log != null) {
                 log.error("Overlay resolution failed for '" + path + "'", t);

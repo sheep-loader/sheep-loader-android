@@ -123,16 +123,39 @@ class EncryptedArchiveTest {
                 "LANGUAGENAME = English\nNewGame = Base\nKeep = base\n");
         List<OverlayEngine.Source> sources = new ArrayList<OverlayEngine.Source>();
         sources.add(new OverlayEngine.Source("mod.enc", 0, entries));
-        OverlayEngine overlay = new OverlayEngine(gameRoot, tmp.resolve("overlay-cache"), sources, log);
-        assertEquals("decrypted-resource", new String(Files.readAllBytes(
-                overlay.resolve("game/Encrypted.txt").path), StandardCharsets.UTF_8));
-        String data = new String(Files.readAllBytes(overlay.resolve("game/Data.json").path), StandardCharsets.UTF_8);
+        Path cacheDir = tmp.resolve("overlay-cache");
+        OverlayEngine overlay = new OverlayEngine(gameRoot, cacheDir, sources, log);
+        OverlayEngine.ResolvedFile secret = overlay.resolve("game/Encrypted.txt");
+        assertTrue(secret.isInMemory());
+        assertNull(secret.path, "protected resources must not be materialized to a plaintext path");
+        assertEquals("decrypted-resource", new String(secret.readBytes(), StandardCharsets.UTF_8));
+        OverlayEngine.ResolvedFile dataResolved = overlay.resolve("game/Data.json");
+        assertTrue(dataResolved.isInMemory());
+        String data = new String(dataResolved.readBytes(), StandardCharsets.UTF_8);
         assertTrue(data.contains("\"B\":2"), data);
         assertTrue(data.contains("\"Keep\":true"), data);
-        String lang = new String(Files.readAllBytes(
-                overlay.resolve("game/languages/Bundle.properties").path), StandardCharsets.UTF_8);
+        OverlayEngine.ResolvedFile langResolved = overlay.resolve("game/languages/Bundle.properties");
+        assertTrue(langResolved.isInMemory());
+        String lang = new String(langResolved.readBytes(), StandardCharsets.UTF_8);
         assertTrue(lang.contains("Encrypted New Game"), lang);
         assertTrue(lang.contains("Keep = base"), lang);
+        // The overlay cache directory must not contain any decrypted protected content.
+        if (Files.isDirectory(cacheDir)) {
+            java.util.stream.Stream<Path> walk = Files.walk(cacheDir);
+            try {
+                java.util.Iterator<Path> it = walk.iterator();
+                while (it.hasNext()) {
+                    Path file = it.next();
+                    if (Files.isRegularFile(file)) {
+                        String text = new String(Files.readAllBytes(file), StandardCharsets.ISO_8859_1);
+                        assertFalse(text.contains("decrypted-resource"), "plaintext protected resource leaked to " + file);
+                        assertFalse(text.contains("Encrypted New Game"), "plaintext protected language leaked to " + file);
+                    }
+                }
+            } finally {
+                walk.close();
+            }
+        }
         assertNull(overlay.resolve("mod.json"));
         assertNull(overlay.resolve("com/example/Main.class"));
         log.close();

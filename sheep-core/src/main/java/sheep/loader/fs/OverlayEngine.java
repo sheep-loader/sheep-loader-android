@@ -95,12 +95,41 @@ public final class OverlayEngine {
     }
 
     public static final class ResolvedFile {
+        /** Materialized cache path for ordinary mods; null for in-memory decrypted/encrypted entries. */
         public final Path path;
         public final boolean merged;
+        /** In-memory bytes when the winning/participating source is an encrypted virtual entry. */
+        public final byte[] data;
 
         ResolvedFile(Path path, boolean merged) {
             this.path = path;
             this.merged = merged;
+            this.data = null;
+        }
+
+        ResolvedFile(byte[] data, boolean merged) {
+            this.path = null;
+            this.data = data;
+            this.merged = merged;
+        }
+
+        public boolean isInMemory() {
+            return data != null;
+        }
+
+        public byte[] readBytes() throws IOException {
+            return data != null ? data.clone() : Files.readAllBytes(path);
+        }
+
+        public long length() {
+            if (data != null) {
+                return data.length;
+            }
+            try {
+                return Files.size(path);
+            } catch (IOException e) {
+                return 0L;
+            }
         }
     }
 
@@ -144,11 +173,13 @@ public final class OverlayEngine {
         final PatchRule rule;
         final int modIndex;
         final int seq;
+        final boolean inMemory;
 
-        OrderedPatch(PatchRule rule, int modIndex, int seq) {
+        OrderedPatch(PatchRule rule, int modIndex, int seq, boolean inMemory) {
             this.rule = rule;
             this.modIndex = modIndex;
             this.seq = seq;
+            this.inMemory = inMemory;
         }
     }
 
@@ -158,13 +189,15 @@ public final class OverlayEngine {
         final int seq;
         final String text;
         final String originDesc;
+        final boolean inMemory;
 
-        LanguageOverride(String modId, int modIndex, int seq, String text, String originDesc) {
+        LanguageOverride(String modId, int modIndex, int seq, String text, String originDesc, boolean inMemory) {
             this.modId = modId;
             this.modIndex = modIndex;
             this.seq = seq;
             this.text = text;
             this.originDesc = originDesc;
+            this.inMemory = inMemory;
         }
     }
 
@@ -466,7 +499,8 @@ public final class OverlayEngine {
             list = new ArrayList<LanguageOverride>();
             languagesByTarget.put(target, list);
         }
-        list.add(new LanguageOverride(source.modId, source.order, list.size(), new String(bytes, StandardCharsets.UTF_8), originDesc));
+        list.add(new LanguageOverride(source.modId, source.order, list.size(),
+                new String(bytes, StandardCharsets.UTF_8), originDesc, source.virtualEntries != null));
         registerVirtualPath(target);
         log.info("Registered language overlay from " + source.modId + ": " + originDesc + " -> " + target);
     }
@@ -539,7 +573,7 @@ public final class OverlayEngine {
                 list = new ArrayList<OrderedPatch>();
                 patchesByTarget.put(target, list);
             }
-            list.add(new OrderedPatch(rule, source.order, list.size()));
+            list.add(new OrderedPatch(rule, source.order, list.size(), source.virtualEntries != null));
             registerVirtualPath(target);
             log.info("Registered patch from " + source.modId + ": " + originDesc + " -> " + target + " (" + ops.size() + " op(s))");
         } catch (Exception e) {
@@ -804,18 +838,24 @@ public final class OverlayEngine {
         }
     }
 
-    /** Convenience for FileManager hook: returns the winning real file for a game-relative path, or null. */
-    public Path resolveForLoad(String requestPath) {
+    /** Returns the full resolved entry (path or in-memory bytes) for a game-relative request. */
+    public ResolvedFile resolveEntry(String requestPath) {
         String rel = normalizeRequestPath(requestPath);
         if (rel == null || !isAllowedFile(rel)) {
             return null;
         }
         ResolvedFile resolved = resolve(rel);
         if (resolved != null) {
-            log.debug("FileManager overlay hit: " + rel + " -> " + resolved.path);
-            return resolved.path;
+            log.debug("FileManager overlay hit: " + rel + " -> "
+                    + (resolved.isInMemory() ? "memory(" + resolved.length() + " bytes)" : resolved.path));
         }
-        return null;
+        return resolved;
+    }
+
+    /** Convenience for callers that only need a materialized real file path, or null when unavailable/in-memory. */
+    public Path resolveForLoad(String requestPath) {
+        ResolvedFile resolved = resolveEntry(requestPath);
+        return resolved == null ? null : resolved.path;
     }
 
     private ResolvedFile compute(String rel, List<OverlayFile> files, List<OrderedPatch> patches, List<LanguageOverride> languages) {
@@ -845,15 +885,35 @@ public final class OverlayEngine {
             }
         });
 
+        boolean inMemory = false;
+        for (OverlayFile f : sortedFiles) {
+            if (f.data != null) {
+                inMemory = true;
+            }
+        }
+        for (OrderedPatch p : sortedPatches) {
+            if (p.inMemory) {
+                inMemory = true;
+            }
+        }
+        for (LanguageOverride l : sortedLanguages) {
+            if (l.inMemory) {
+                inMemory = true;
+            }
+        }
         if (sortedPatches.isEmpty() && sortedLanguages.isEmpty()) {
             if (sortedFiles.isEmpty()) {
                 return null;
             }
             OverlayFile winner = sortedFiles.get(sortedFiles.size() - 1);
             try {
+                if (inMemory || winner.data != null) {
+                    // Never materialize encrypted/virtual entries to plaintext disk cache.
+                    return new ResolvedFile(winner.readBytes(), false);
+                }
                 return new ResolvedFile(materializeSingle(rel, winner), false);
             } catch (IOException e) {
-                log.error("Unable to materialize overlay file " + rel + " from " + winner.modId + ": " + e.getMessage());
+                log.error("Unable to read overlay file " + rel + " from " + winner.modId + ": " + e.getMessage());
                 return null;
             }
         }
@@ -967,6 +1027,10 @@ public final class OverlayEngine {
         if (current == null) {
             log.error("No content available for patched overlay file " + rel);
             return null;
+        }
+        if (inMemory) {
+            // Keep protected/virtual resolved content in memory only.
+            return new ResolvedFile(current, true);
         }
         try {
             Path out = cacheDir.resolve("merged").resolve(rel).normalize();

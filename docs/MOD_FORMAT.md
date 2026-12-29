@@ -43,6 +43,7 @@
 | `schema` | 否 | 目前为 2，保留字段，解析时忽略未知值 |
 | `id` | 是 | `[a-z0-9][a-z0-9_.-]{1,63}`，不能包含 `..`，全局唯一 |
 | `name` | 否 | 显示名，默认等于 id |
+| `author` | 否 | 作者/发布者显示名；作者身份以签名公钥指纹为准，仅改名字不能冒充 |
 | `version` | 是 | 语义化版本，例如 `1.2.3`、`1.0.0-beta` |
 | `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前 API 为 `0.9.3`，推荐 `>=0.9.0, <2.0.0`（覆盖 0.9.0+ 与 1.0+），见 [API_STABILITY.md](API_STABILITY.md) |
 | `game` | 否 | 默认 `["*"]`；可写适配器 ID（`aoh3-win32-20241025`）、前缀通配符（`aoh3-win32-*`）或 `*` |
@@ -157,6 +158,15 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
 - 外层 jar 不包含明文代码或资源；解密后的内容不写回 Mod 包。token/归档哈希/密文校验失败时该 Mod 被禁用并记录错误，不影响其他正常 Mod。
 - **限制**：第一版不支持加密 Mixin Mod、加密 `embeddedCode` 或加密归档内的 `android-permissions.json`（工具/解析器会给出明确错误）；启动时需要能访问密钥服务器（HTTP 请求在后台线程执行但会同步等待结果，默认超时 15 秒），离线时加密 Mod 加载失败。
 - **安全提示**：请求 token 存储在外层 `mod.json` 中，可被提取；服务端只能验证持有 token 的请求，不能证明客户端二进制未被修改。该机制提高直接复制/阅读资源的门槛，但内存解密始终可能被调试/转储；生产服务端应部署 HTTPS。
+- 加密 Mod 的解密资源只保存在内存 overlay 句柄中，不写入 `.sheep/cache/overlay` 明文文件。
+
+### 可选签名校验（`<mod>.sheep.sig`）
+
+使用 `sheep-cli sign-mod <jar|dir> --key <private.key>` 生成的 detached RSA/SHA-256 签名会在加载阶段自动验证：
+
+- 签名有效：日志显示 `Mod signature OK [id] author=... key=<公钥指纹>`，`ModResolution.signatureFor(id)` 可读取结果；
+- 签名存在但文件被篡改/清单哈希不匹配：该 Mod 被禁用并记录 `signature invalid: ...`；
+- 没有签名的普通 Mod 仍正常加载，仅标记为未签名（`unsigned`），不影响第三方开发；`author` 字段用于显示，防冒名应依赖公钥指纹/可信作者配置。
 
 ## 3. 解析、依赖与排序
 

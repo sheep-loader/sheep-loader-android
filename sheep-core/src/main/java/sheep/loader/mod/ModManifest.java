@@ -22,6 +22,8 @@ public final class ModManifest {
 
     public final String id;
     public final String name;
+    /** Optional author/publisher display name from mod.json; identity is bound by signature fingerprint. */
+    public final String author;
     public final String version;
     public final String loaderApi;
     public final List<String> gameVersions;
@@ -74,7 +76,7 @@ public final class ModManifest {
         }
     }
 
-    private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
+    private ModManifest(String id, String name, String author, String version, String loaderApi, List<String> gameVersions,
                         Map<String, String> dependencies, Map<String, String> conflicts, List<String> loadAfter,
                         String mainClass, List<String> mixins,
                         String embeddedJar, String embeddedDex, String embeddedEntry, String embeddedMethod,
@@ -82,6 +84,7 @@ public final class ModManifest {
                         boolean rainfall, int priority, Path source, boolean archive, List<Path> codeJars) {
         this.id = id;
         this.name = name;
+        this.author = author;
         this.version = version;
         this.loaderApi = loaderApi;
         this.gameVersions = Collections.unmodifiableList(gameVersions);
@@ -152,6 +155,10 @@ public final class ModManifest {
             throw new IllegalArgumentException("mod id must not contain '..'");
         }
         String name = Json.asString(root.get("name"), id);
+        String author = optionalString(root.get("author"), null, "author");
+        if (author != null && author.isEmpty()) {
+            author = null;
+        }
         String version = requiredString(root, "version");
         try {
             SemVer.Version.parse(version);
@@ -263,7 +270,7 @@ public final class ModManifest {
         if (!rainfall && metadata != null) {
             rainfall = hasRainfallFlag(metadata);
         }
-        return new ModManifest(id, name, version, loaderApi, game, deps, conflicts, after, mainClass, mixins,
+        return new ModManifest(id, name, author, version, loaderApi, game, deps, conflicts, after, mainClass, mixins,
                 embeddedJar, embeddedDex, embeddedEntry, embeddedMethod, encryptedArchive,
                 rainfall, priority, source, archive, codeJars);
     }

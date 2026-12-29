@@ -84,6 +84,7 @@ public final class ModResolver {
         List<ModManifest> ordered = null;
         Map<String, Set<String>> claimedClasses = new HashMap<String, Set<String>>();
         Map<String, Map<String, byte[]>> decryptedEntries = new LinkedHashMap<String, Map<String, byte[]>>();
+        Map<String, ModSignature.Result> signatureResults = new LinkedHashMap<String, ModSignature.Result>();
         while (true) {
             boolean newlyFailed = false;
 
@@ -185,6 +186,29 @@ public final class ModResolver {
             }
             if (!decryptErrors.isEmpty()) {
                 for (Map.Entry<String, String> e : decryptErrors.entrySet()) {
+                    failed.add(e.getKey());
+                    errors.put(e.getKey(), e.getValue());
+                }
+                continue;
+            }
+
+            // 1d. Optional detached signature verification: reject invalid signed mods; unsigned mods remain loadable.
+            Map<String, String> signatureErrors = new LinkedHashMap<String, String>();
+            for (ModManifest m : candidates.values()) {
+                if (failed.contains(m.id)) {
+                    continue;
+                }
+                ModSignature.Result sig = signatureResults.get(m.id);
+                if (sig == null) {
+                    sig = ModSignature.verify(m);
+                    signatureResults.put(m.id, sig);
+                }
+                if (sig.signed && !sig.valid) {
+                    signatureErrors.put(m.id, "signature invalid: " + sig.reason);
+                }
+            }
+            if (!signatureErrors.isEmpty()) {
+                for (Map.Entry<String, String> e : signatureErrors.entrySet()) {
                     failed.add(e.getKey());
                     errors.put(e.getKey(), e.getValue());
                 }
@@ -313,7 +337,19 @@ public final class ModResolver {
         for (Map.Entry<String, String> e : allErrors.entrySet()) {
             log.error("Mod problem [" + e.getKey() + "]: " + e.getValue());
         }
-        return new ModResolution(ordered, errors, new ArrayList<String>(disabledByConfig), decryptedEntries);
+        if (ordered != null) {
+            for (ModManifest m : ordered) {
+                ModSignature.Result sig = signatureResults.get(m.id);
+                String author = m.author == null ? "(unspecified)" : m.author;
+                if (sig != null && sig.signed && sig.valid) {
+                    log.info("Mod signature OK [" + m.id + "] author=" + author + " key=" + sig.fingerprint);
+                } else {
+                    log.info("Mod unsigned [" + m.id + "] author=" + author + " (optional signing)");
+                }
+            }
+        }
+        return new ModResolution(ordered, errors, new ArrayList<String>(disabledByConfig),
+                decryptedEntries, signatureResults);
     }
 
     private static void addEdge(Map<String, Set<String>> outgoing, Map<String, Integer> indegree, String from, String to) {
