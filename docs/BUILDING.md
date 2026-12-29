@@ -5,7 +5,7 @@
 - **JDK**：推荐 **JDK 17 LTS**（CI 使用 Temurin 17）；项目字节码目标为 Java 8（`maven.compiler.release=8`），更新的 JDK 通常也可构建。
 - **Maven**：使用仓库自带的 Maven Wrapper（`./mvnw`，Maven 3.9.11），无需系统预装 Maven。
 - **Python 3**：用于发布守卫、发布包 zip/校验文件生成和 API 函数表生成。
-- **Android 工具（仅完整手机包）**：Android SDK（`d8`、`android.jar`）与 libGDX 1.12.1 核心 jar。
+- **Android 工具（仅完整手机包/Maven 编译）**：Android SDK（`d8`、`android.jar`）与 libGDX 1.12.1 核心 jar。`sheep-mobile-runtime/pom.xml` 默认使用 `/opt/android-sdk/platforms/android-36/android.jar`，SDK 在其它路径时可用 `-Dandroid.jar=/path/to/android.jar`（或 CI 工作流自动探测）覆盖。
 - 不需要预装游戏文件或游戏类即可执行 `./mvnw clean test`。`sheep-api` 与 Mixin 示例通过 Maven Compiler 的 `<proc>none</proc>` 关闭了 Sponge Mixin 注解处理器（该处理器会自动发现并要求目标游戏类，仅用于混淆映射）；运行时 Mixin 不受影响，目标/契约校验由可选的离线 fixture 测试负责。
 
 ```bash

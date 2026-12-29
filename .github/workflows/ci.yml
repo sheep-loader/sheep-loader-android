@@ -22,6 +22,29 @@ jobs:
           java-version: '17'
           cache: maven
 
+      - name: Configure Android SDK jar
+        run: |
+          SDK=""
+          for cand in "${ANDROID_HOME:-}" "${ANDROID_SDK_ROOT:-}" /usr/local/lib/android/sdk /opt/android-sdk; do
+            if [ -n "$cand" ] && [ -d "$cand/platforms" ]; then
+              SDK="$cand"
+              break
+            fi
+          done
+          if [ -z "$SDK" ]; then
+            echo "::error::Android SDK not found on runner"
+            exit 1
+          fi
+          JAR="$(ls -1 "$SDK"/platforms/android-*/android.jar 2>/dev/null | sort -V | tail -1 || true)"
+          if [ -z "$JAR" ] || [ ! -f "$JAR" ]; then
+            echo "::error::No android.jar found under $SDK/platforms"
+            exit 1
+          fi
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          echo "MAVEN_ARGS=-Dandroid.jar=$JAR" >> "$GITHUB_ENV"
+          echo "Using Android SDK $SDK, android.jar $JAR"
+
       - name: Clean test with Maven Wrapper
         run: ./mvnw -B clean test
 
