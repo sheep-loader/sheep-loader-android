@@ -1,5 +1,6 @@
 package sheep.api.core;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sheep.api.SheepApi;
@@ -71,6 +72,13 @@ class ApiFeaturesTest {
         @Override public void error(String message) {}
         @Override public void error(String message, Throwable cause) {}
         @Override public String toString() { return "test"; }
+    }
+
+    @BeforeEach
+    void installFreshRuntime() {
+        GameHooks.clear();
+        SheepApiRuntime.resetForTests();
+        SheepApiRuntime.init(fakeContext());
     }
 
     private LoaderContext fakeContext() {

@@ -1,5 +1,6 @@
 package sheep.api.script;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sheep.api.core.SheepApiRuntime;
@@ -32,6 +33,12 @@ class ScriptRuntimeTest {
         @Override public void warn(String message) { lines.add("WARN " + message); }
         @Override public void error(String message) { errors.add(message); }
         @Override public void error(String message, Throwable cause) { errors.add(message + " :: " + cause); }
+    }
+
+    @BeforeEach
+    void resetRuntimeForTest() {
+        GameHooks.clear();
+        SheepApiRuntime.resetForTests();
     }
 
     private void ensureRuntime(final Path root, final CaptureLogger logger) {

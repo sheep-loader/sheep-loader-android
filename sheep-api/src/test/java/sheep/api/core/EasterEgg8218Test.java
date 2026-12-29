@@ -1,6 +1,7 @@
 package sheep.api.core;
 
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sheep.api.ui.impl.UiRuntime;
@@ -63,6 +64,12 @@ class EasterEgg8218Test {
             }
             @Override public List<ModInfo> loadedMods() { return loaded; }
         };
+    }
+
+    @BeforeEach
+    void resetRuntimeForTest() {
+        sheep.loader.api.GameHooks.clear();
+        SheepApiRuntime.resetForTests();
     }
 
     @AfterEach

@@ -35,6 +35,12 @@ public final class SheepApiRuntime {
         this.scheduler = new Scheduler(context);
     }
 
+    /** Test-only singleton reset so the next init() binds a fresh context; not for production mods. */
+    public static synchronized void resetForTests() {
+        INSTANCE = null;
+        SheepApi.setRuntime(null);
+    }
+
     public static synchronized void init(LoaderContext context) {
         if (INSTANCE != null) {
             return;

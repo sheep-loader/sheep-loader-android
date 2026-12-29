@@ -1,5 +1,6 @@
 package sheep.api.core;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sheep.api.SheepApi;
@@ -25,6 +26,12 @@ class SelfTestTest {
         @Override public void warn(String message) {}
         @Override public void error(String message) {}
         @Override public void error(String message, Throwable cause) {}
+    }
+
+    @BeforeEach
+    void resetRuntimeForTest() {
+        sheep.loader.api.GameHooks.clear();
+        SheepApiRuntime.resetForTests();
     }
 
     @Test
