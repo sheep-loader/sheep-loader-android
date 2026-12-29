@@ -1,0 +1,13 @@
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.sh text eol=lf
+
+*.jar binary
+*.zip binary
+*.apk binary
+*.dex binary
+*.png binary
+*.otf binary
+*.ttf binary
+*.class binary

@@ -1,0 +1,64 @@
+name: Bug report
+description: 报告可复现的问题或异常行为
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先确认使用的是 [GitHub Releases](https://github.com/sheep-loader/sheep-loader-android/releases) 中的最新版本，并搜索现有 Issue。
+        安全漏洞请按 [SECURITY.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/SECURITY.md) 私下报告，不要公开提交。
+  - type: dropdown
+    id: component
+    attributes:
+      label: 受影响组件
+      options:
+        - Android patcher / APK 改包与签名
+        - Android 运行时 / DEX 代码 Mod
+        - PC 共享基线 (loader / core)
+        - sheep-api / 事件 / UI
+        - sheep-installer / CLI / 更新检查
+        - 构建 / 打包 / 发布脚本
+        - 文档 / 示例
+        - 其他
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本与环境
+      description: 项目版本 / 发布资产、操作系统、JDK 或 Android 版本、游戏构建（如适用）
+    validations:
+      required: true
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 问题描述
+      description: 实际发生了什么？期望的结果是什么？
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: 相关日志或错误信息
+      description: 粘贴相关日志/堆栈（请移除个人信息、token、密钥与绝对路径）。
+      render: text
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: 检查清单
+      options:
+        - label: 我已尝试最新 Release，并搜索过现有 Issue
+          required: true
+        - label: 我没有附加游戏文件、版权资源、私钥、token 或个人信息
+          required: true

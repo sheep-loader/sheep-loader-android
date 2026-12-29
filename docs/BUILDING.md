@@ -125,4 +125,15 @@ release/sheep-loader-0.9.3/
 
 ## 4. CI
 
-GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test` 与站点 `--check`，确保干净源码目录可构建且生成内容不漂移。
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 与完整发布包构建验证，确保干净源码目录可构建且生成内容不漂移。
+
+## 5. 发布流程（GitHub Releases）
+
+`release/` 仅作为本地与 CI 的打包输出目录（已被 `.gitignore` 忽略），正式资产通过 GitHub Releases 分发。`.github/workflows/release.yml` 会在推送 `v*` tag 或手动触发（填写已有 tag）时：
+
+1. 校验 tag 与 Maven 版本一致；
+2. 在 JDK 17 + Android SDK 环境运行 `./mvnw -B clean test` 与站点 `--check`；
+3. 准备 `runtime-libs/` 与 libGDX 依赖，执行 `scripts/package.sh` 并校验 `.sha256`；
+4. 创建/更新 GitHub Release，上传 `sheep-loader-android-<version>.zip`（含 `.sha256`）与 `sheep-loader-android-<version>-src.zip`（含 `.sha256`）。
+
+不要将 `dist/` 或 `release/` 中的归档提交到 git 仓库。

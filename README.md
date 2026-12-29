@@ -1,5 +1,9 @@
 # Sheep Mod Loader / Sheep Mobile
 
+[![CI](https://github.com/sheep-loader/sheep-loader-android/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-loader-android/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
+[![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
+
 《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.3**）。
 
 本仓库同时包含两部分：
@@ -7,6 +11,7 @@
 - **Android 端（Sheep Mobile）**：`sheep-mobile-patcher.jar`（桌面 CLI/GUI 修改工具）+ `sheep-mobile-runtime`（手机运行时 DEX）。工具读取用户自备 APK，在本地注入运行时并重签名；发布包只含工具与运行时，不含 APK、游戏文件或游戏资源。
 - **PC 共享基线**：与 PC 主仓库同步的 `sheep-core` / `sheep-loader` / `sheep-api` / `sheep-installer` / 适配器 / 示例与文档，支持 Windows 与 Linux（Wine）。
 
+- **下载**：[GitHub Releases](https://github.com/sheep-loader/sheep-loader-android/releases/latest) 提供安装包、源码包及对应 `.sha256` 校验文件；本地 `release/` 仅用于开发打包，不提交到 git。
 - **Android Mod 目录**：`/storage/emulated/0/sheep-mod/`
 - **PC Mod 目录**：`sheep-mod/`
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
@@ -36,6 +41,8 @@
 已针对 Age of History 3（`age.of.history3.lukasz.jakowski`，v1.035）验证；0.9.3 已由作者本人与多名测试者完成长时间实机运行验证（改包、安装、启动与 Mod 运行未发现问题）。要求 APK 的 PairIP 完整性校验已停用，`info <apk>` 会列出 Hook 命中与缺失项。
 
 ## 快速开始
+
+从 [Releases](https://github.com/sheep-loader/sheep-loader-android/releases/latest) 下载最新 `sheep-loader-android-<version>.zip` 与 `.sha256`，校验后再按对应平台安装。发布由 `.github/workflows/release.yml` 在 `v*` tag 或手动触发时自动构建、测试并上传。
 
 ### Android（手机端）
 
@@ -155,8 +162,9 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
 | [docs/TESTING.md](docs/TESTING.md) | 1.0 验收清单与历史验证记录 |
 | [docs/CHANGELOG.md](docs/CHANGELOG.md) | 更新日志与详细版本记录 |
 | [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md) | 第三方运行库与许可证 |
-| [CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
-| [CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
+| [CONTRIBUTING.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CONTRIBUTING.md) | 贡献与核心改动通知要求 |
+| [CLA.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CLA.md) | 贡献者许可协议（贡献可用于双许可/闭源授权） |
+| [SECURITY.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/SECURITY.md) / [SUPPORT.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/SUPPORT.md) / [CODE_OF_CONDUCT.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CODE_OF_CONDUCT.md) | 安全漏洞报告 / 支持渠道 / 行为准则 |
 
 源码仓库还包含离线 API 函数表 `site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）。
 
@@ -169,6 +177,6 @@ Copyright (C) 2026 sheep_mc（GitHub: @sheep-mc；版权持有人）。
 1. **GPL-3.0-or-later**：完整条款见 [LICENSE](LICENSE)。
 2. **Sheep Authorized Closed-Source License**：完整条款见 [LICENSE-CLOSED-SOURCE.md](LICENSE-CLOSED-SOURCE.md)；需事前书面授权、保留版权与署名，授权不自动传给下游；未获授权必须按 GPL-3.0-or-later 开源。
 
-贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
+贡献者提交的代码、文档、脚本、适配器、示例、测试等贡献适用 [CLA.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CLA.md)：贡献者保留其贡献版权，同时授权版权持有人按上述双许可证（含 Sheep Authorized Closed-Source License 闭源授权及再许可）使用、修改和分发；不接受 CLA 的贡献请勿提交。
 
 第三方运行库（SpongePowered Mixin、ASM）与编译期依赖 libGDX 遵循各自许可证，详见 [docs/THIRD_PARTY.md](docs/THIRD_PARTY.md)。

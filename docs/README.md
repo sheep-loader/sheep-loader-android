@@ -22,6 +22,7 @@
 其他入口：
 
 - 离线 API 函数表：`../site/sheep-api/index.html`（由 `scripts/generate-api-html.py` 生成）
-- 贡献与核心改动要求：[CONTRIBUTING.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CONTRIBUTING.md)
-- 贡献者许可协议（CLA）：[CLA.md](https://github.com/sheep-mc/sheep-loader-android/blob/main/CLA.md)
+- 贡献与核心改动要求：[CONTRIBUTING.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CONTRIBUTING.md)
+- 贡献者许可协议（CLA）：[CLA.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CLA.md)
+- 安全 / 支持 / 行为准则：[SECURITY.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/SECURITY.md)、[SUPPORT.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/SUPPORT.md)、[CODE_OF_CONDUCT.md](https://github.com/sheep-loader/sheep-loader-android/blob/main/CODE_OF_CONDUCT.md)
 - 许可证：`../LICENSE`、`../LICENSE-CLOSED-SOURCE.md`
