@@ -1,4 +1,4 @@
-# Sheep API Cookbook（0.9.3）
+# Sheep API Cookbook（0.9.4）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 

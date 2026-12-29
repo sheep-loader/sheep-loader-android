@@ -1,7 +1,7 @@
-# Sheep API 0.9.3
+# Sheep API 0.9.4
 
 > 公开 API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；跨 0.9.0+ / 1.0+ 的 `loaderApi` 写法与迁移规范见 [API_STABILITY.md](API_STABILITY.md)。  
-> **Android（0.9.3）**：手机运行时内置本 API（与 PC 0.9.3 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
+> **Android（0.9.4）**：手机运行时内置本 API（与 PC 0.9.4 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 

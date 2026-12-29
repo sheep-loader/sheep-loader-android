@@ -1,4 +1,4 @@
-# Mod 格式（0.9.3）
+# Mod 格式（0.9.4）
 
 
 > `scripts/` 目录用于 JavaScript 脚本 mod（见 [SCRIPTING.md](SCRIPTING.md)），`rules/` 可用于声明式 JSON 规则（见 [RULES.md](RULES.md)）；它们与 `lib/`、`patches/`、`lang/`、根部的 `mod.json` / `android-permissions.json` 一样不参与 overlay 覆盖。
@@ -10,7 +10,7 @@
 2. **JAR mod**：`sheep-mod/<name>.jar`，根部包含 `mod.json`；资源按游戏根目录结构放在 jar 根部条目；`patches/`、`lang/`、代码类和 Mixin 配置也位于 jar 根部。`META-INF/`、`lib/`、`*.class` 不会作为覆盖内容。
 3. 仅识别 **文件夹**（含 `mod.json`）和文件名以 `.jar` 结尾的 **JAR 包**；`xxx.jar.xxx`、`xxx.jar.bak`、`xxx.jar.disabled`、`xxx.jar.old` 等带额外后缀的文件不会被识别为 mod（即使内部含有 `mod.json`）。以 `.` 开头的目录/文件（包括 `.sheep/`）会被忽略；`config.json` 不是 mod。
 4. 没有 `mod.json` 的普通目录被忽略；没有 `mod.json` 的 `.jar` 记录 warning 并忽略。
-5. `.zip` 资源包不在 0.9.3 支持范围内。
+5. `.zip` 资源包不在 0.9.4 支持范围内。
 6. 安装器会自动放入 `sheep-mod/sheep-api.jar`（id `sheep.api`）；它本身是普通 mod，可被禁用或替换。
 
 ## 2. `mod.json`
@@ -45,7 +45,7 @@
 | `name` | 否 | 显示名，默认等于 id |
 | `author` | 否 | 作者/发布者显示名；作者身份以签名公钥指纹为准，仅改名字不能冒充 |
 | `version` | 是 | 语义化版本，例如 `1.2.3`、`1.0.0-beta` |
-| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前 API 为 `0.9.3`，推荐 `>=0.9.0, <2.0.0`（覆盖 0.9.0+ 与 1.0+），见 [API_STABILITY.md](API_STABILITY.md) |
+| `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前 API 为 `0.9.4`，推荐 `>=0.9.0, <2.0.0`（覆盖 0.9.0+ 与 1.0+），见 [API_STABILITY.md](API_STABILITY.md) |
 | `game` | 否 | 默认 `["*"]`；可写适配器 ID（`aoh3-win32-20241025`）、前缀通配符（`aoh3-win32-*`）或 `*` |
 | `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": ">=0.9.0, <2.0.0"` |
 | `conflicts` | 否 | 声明式冲突：`{ "mod.id": ">=1.0.0" }`（也可写 mod id 数组，等价于任意版本）；目标启用且版本满足时禁用**声明方**，详见下文 |
@@ -67,7 +67,7 @@
 
 - `*`：任意版本；`1.2.3`/`=1.2.3`：精确版本。
 - `>=1.0.0`、`>1.0`、`<=2.0.0`、`<2.0.0`；逗号表示 AND。
-- `^0.9.3`：`>=0.9.3` 且 `<0.10.0`；`^1.2.3`：`>=1.2.3` 且 `<2.0.0`。
+- `^0.9.4`：`>=0.9.4` 且 `<0.10.0`；`^1.2.3`：`>=1.2.3` 且 `<2.0.0`。
 - `~1.2.3`：`>=1.2.3` 且 `<1.3.0`。
 - 预发布后缀按字典序处理，`1.0.0-beta < 1.0.0`。
 - **API 冻结兼容写法**：`^0.9.x` 只覆盖 0.9.x，不能用于 1.0.0；需同时兼容 0.9.0+ 与 1.0+ 时请写 `>=0.9.0, <2.0.0`（`dependencies["sheep.api"]` 同理），详见 [API_STABILITY.md](API_STABILITY.md)。
@@ -232,7 +232,7 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
 | `Mixin transformation failed for ...` | Mixin 变换异常（会导致启动中止） |
 | `Mod initializer finished: ...` | 入口初始化完成 |
 | `Mod initializer failed: ...` | 入口初始化失败（中止启动） |
-| `requires loader API ...` | `loaderApi` 不满足当前 `0.9.3` |
+| `requires loader API ...` | `loaderApi` 不满足当前 `0.9.4` |
 | `not compatible with game adapter` | `game` 不匹配当前适配器 |
 | `mixin config '...' was not found` | 声明的 Mixin 配置不在代码 jar 根部 |
 | `must not bundle sheep-api classes` | 非 `sheep.api` 的 mod 打包了 `sheep/api/**` |

@@ -2,8 +2,8 @@
   "schema": 2,
   "id": "sheep.api",
   "name": "Sheep API",
-  "version": "0.9.3",
-  "loaderApi": "^0.9.3",
+  "version": "0.9.4",
+  "loaderApi": "^0.9.4",
   "game": ["aoh3-win32-*"],
   "dependencies": {},
   "entrypoints": {

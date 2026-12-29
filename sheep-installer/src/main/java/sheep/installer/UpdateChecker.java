@@ -22,7 +22,7 @@ import java.util.Map;
  *
  * <p>Source priority: {@code -Dsheep.updateUrl=...}, env {@code SHEEP_UPDATE_URL},
  * or {@code sheep-mod/.sheep/update-source.txt}. The source may answer with
- * JSON {@code {"version":"0.9.3","versionCode":903,"url":"...","notes":"..."}}
+ * JSON {@code {"version":"0.9.4","versionCode":904,"url":"...","notes":"..."}}
  * (also accepts {@code latestVersion}/{@code downloadUrl}). When a numeric
  * {@code versionCode} is present it is compared directly against
  * {@link Adapter#VERSION_CODE}; otherwise the version string is compared

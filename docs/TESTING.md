@@ -52,7 +52,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
 - [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
-- [ ] `version` / `status` 显示 `versionCode 903`；`state.json` 含 `"versionCode": 903`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 904`；`state.json` 含 `"versionCode": 904`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
@@ -124,9 +124,9 @@ python3 scripts/generate-api-html.py --check
 - [ ] `patch <apk> -o <out.apk>` 成功；`apksigner verify` 通过（v2）；`zipalign -c` 通过；`classes2.dex` 与 `META-INF/sheep-mobile.json` 存在；`info` 对输出识别 `already patched: true`。
 - [ ] 真机卸载旧版 → 安装输出 APK → 授予“所有文件访问”权限。
 - [ ] 把数据 mod（从源码仓库 `examples/example-mobile-data-mod/` 复制）和 DEX 代码 mod（`pack-mod` 输出）放入 `/storage/emulated/0/sheep-mod/`，启动游戏确认 mod 生效；日志写入 `.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
-- [ ] 共享 0.9.3 基线：mod 声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载（旧的 `^0.9.0` 仍兼容）；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
+- [ ] 共享 0.9.4 基线：mod 声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载（旧的 `^0.9.0` 仍兼容）；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
 - [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；Mixin/ASM 带 `mixins` 的 mod 被拒绝并给出原因。
-- [ ] 手机端 0.9.3 UI 回归：自定义 UI 中文标签正常显示而非方块，按钮/背景可点击；Android 上不出现桌面“分辨率与屏幕分辨率不符”弹窗（`[sheep-ui]` 日志应有 `resolution check: android ... mismatch=false`）。
+- [ ] 手机端 0.9.4 UI 回归：自定义 UI 中文标签正常显示而非方块，按钮/背景可点击；Android 上不出现桌面“分辨率与屏幕分辨率不符”弹窗（`[sheep-ui]` 日志应有 `resolution check: android ... mismatch=false`）。
 - [ ] 在未授予权限/目录不存在/空目录时应用不崩溃，并给出可读提示。
 - [ ] 手机端工具签名密钥（默认 `~/.sheep/mobile/keystore.p12` + `keystore.properties`）在升级打包后保持不变，可覆盖安装旧版修改包。
 - [ ] 手机端不包含任何游戏 class/资源/JRE；发布包不包含示例/测试 mod（`examples/` 仅源码仓库），确认不分发游戏内容。

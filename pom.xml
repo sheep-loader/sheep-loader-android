@@ -6,7 +6,7 @@
 
   <groupId>sheep.mod</groupId>
   <artifactId>sheep-loader-parent</artifactId>
-  <version>0.9.3</version>
+  <version>0.9.4</version>
   <packaging>pom</packaging>
   <name>sheep-loader parent</name>
   <licenses>
