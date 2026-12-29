@@ -115,6 +115,7 @@ class EncryptedArchiveTest {
         assertEquals("http://127.0.0.1:8099", seen.get().serverUrl);
         assertEquals("client-token", seen.get().clientToken);
         assertEquals("server-token", seen.get().expectedServerToken);
+        assertEquals("server", seen.get().keyMode);
 
         Path gameRoot = tmp.resolve("game-root");
         write(gameRoot.resolve("game/Data.json"), "{A: 1, Keep: true}");

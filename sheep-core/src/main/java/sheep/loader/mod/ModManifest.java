@@ -50,15 +50,24 @@ public final class ModManifest {
         public final String path;
         public final String format;
         public final String keyId;
+        public final String keyMode;
+        public final String wrappedKey;
+        public final String ephemeralPublicKey;
+        public final String keySalt;
         public final String serverUrl;
         public final String clientToken;
         public final String expectedServerToken;
 
-        EncryptedArchive(String path, String format, String keyId, String serverUrl,
-                         String clientToken, String expectedServerToken) {
+        EncryptedArchive(String path, String format, String keyId, String keyMode,
+                         String wrappedKey, String ephemeralPublicKey, String keySalt,
+                         String serverUrl, String clientToken, String expectedServerToken) {
             this.path = path;
             this.format = format;
             this.keyId = keyId;
+            this.keyMode = keyMode;
+            this.wrappedKey = wrappedKey;
+            this.ephemeralPublicKey = ephemeralPublicKey;
+            this.keySalt = keySalt;
             this.serverUrl = serverUrl;
             this.clientToken = clientToken;
             this.expectedServerToken = expectedServerToken;
@@ -275,8 +284,19 @@ public final class ModManifest {
         if (format == null || format.isEmpty()) {
             format = "sheep-crypt-v1";
         }
-        return new EncryptedArchive(path, format,
-                optionalString(obj.get("keyId"), "", "encryptedArchive.keyId"),
+        String keyId = optionalString(obj.get("keyId"), "", "encryptedArchive.keyId");
+        String keyMode = optionalString(obj.get("keyMode"), "", "encryptedArchive.keyMode");
+        String wrappedKey = optionalString(obj.get("wrappedKey"), "", "encryptedArchive.wrappedKey");
+        String ephemeralPublicKey = optionalString(obj.get("ephemeralPublicKey"), "", "encryptedArchive.ephemeralPublicKey");
+        String keySalt = optionalString(obj.get("keySalt"), "", "encryptedArchive.keySalt");
+        if (keyMode.isEmpty()) {
+            keyMode = wrappedKey.isEmpty() ? "server" : "offline";
+        }
+        keyMode = keyMode.toLowerCase(Locale.ROOT);
+        if (!"offline".equals(keyMode) && !"server".equals(keyMode)) {
+            throw new IllegalArgumentException("'encryptedArchive.keyMode' must be 'offline' or 'server'");
+        }
+        return new EncryptedArchive(path, format, keyId, keyMode, wrappedKey, ephemeralPublicKey, keySalt,
                 optionalString(obj.get("serverUrl"), "", "encryptedArchive.serverUrl"),
                 optionalString(obj.get("clientToken"), "", "encryptedArchive.clientToken"),
                 optionalString(obj.get("expectedServerToken"), "", "encryptedArchive.expectedServerToken"));

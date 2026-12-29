@@ -171,7 +171,9 @@ public final class ModResolver {
                     }
                     EncryptedArchiveRequest request = new EncryptedArchiveRequest(
                             m.id, m.version, m.encryptedArchive.format, m.encryptedArchive.path, archiveBytes,
-                            m.encryptedArchive.keyId, m.encryptedArchive.serverUrl,
+                            m.encryptedArchive.keyId, m.encryptedArchive.keyMode,
+                            m.encryptedArchive.wrappedKey, m.encryptedArchive.ephemeralPublicKey,
+                            m.encryptedArchive.keySalt, m.encryptedArchive.serverUrl,
                             m.encryptedArchive.clientToken, m.encryptedArchive.expectedServerToken);
                     Map<String, byte[]> entries = EncryptedModSupport.normalizeEntries(decryptor.decrypt(request));
                     decryptedEntries.put(m.id, entries);

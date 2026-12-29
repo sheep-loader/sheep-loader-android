@@ -139,6 +139,7 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
   "encryptedArchive": {
     "archive": "sheep.cipher/payload.zip",
     "format": "sheep-crypt-v1",
+    "keyMode": "server",
     "keyId": "<随机 keyId>",
     "serverUrl": "https://keys.example.com",
     "clientToken": "<客户端验证 token>",
@@ -147,7 +148,8 @@ Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`p
 }
 ```
 
-- 归档是 **ZIP STORE 纯归档**（不使用 ZIP 自带加密）；每个文件独立 AES-256-GCM 加密，ZIP 条目名为不透明 id，真实路径仅存于加密清单中。
+- `keyMode` 可选 `"offline"`（解密 Mod 内置离线私钥解包 `wrappedKey`，不联网）或 `"server"`（从 `serverUrl` 获取密钥，制作组自愿启用）；离线模式使用 `wrappedKey` / `ephemeralPublicKey` / `keySalt` 字段，两种模式底层共用同一套 `ArchiveCrypto` 逐文件解密核心。
+- 归档是 **ZIP STORE 纯归档**（不使用 ZIP 自带加密）；每个文件独立 AES-256-GCM 加密，ZIP 条目名是不透明 id，真实路径仅存于加密清单中。
 - Android 加载器在解析阶段先加载已安装的 `sheep.crypto` 解密 Mod（把 `sheep-crypto-android.jar` 安装到 `sheep-mod/`，改包 APK 需要 `INTERNET` 权限），请求密钥服务器验证 token、解包每归档随机 DEK、逐文件解密；随后把解密条目用于：
   - DEX 代码校验与 `InMemoryDexClassLoader` 加载解密后的 `classes*.dex`（可同时包含 PC `.class` 以支持双端加密 jar，Android 会忽略 `.class`）；
   - `OverlayEngine`：覆盖文件、JSON 补丁、语言合并与普通 Mod 一致；

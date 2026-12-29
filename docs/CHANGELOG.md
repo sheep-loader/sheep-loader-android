@@ -2,6 +2,7 @@
 
 ## 未发布 — 工程化与加密 Mod 支持
 - **加密 Mod（`sheep-crypt-v1`）**：新增 `encryptedArchive` 外层声明与 Android 运行时解析前解密流程；配套独立工程 `sheep-crypto`（独立 core `.jar/.dex`、PC/Android 解密 Mod、加密工具、参考密钥服务端）。归档使用 ZIP STORE 纯归档并对每个文件独立 AES-256-GCM 加密；`game/` 资源、`patches/`、`lang/` 与 `MobileLoaderContext.readResource` 通过解密条目加载，DEX 通过 `InMemoryDexClassLoader` 在内存加载。密钥通过服务端 token 校验 + ECDH/HKDF 包装随机 DEK 下发，支持 `serverUrl`/`clientToken`/`expectedServerToken`；第一版不支持加密 Mixin/embeddedCode/android-permissions。新增 `OverlayEngine` 虚拟条目源、`ModResolution.decryptedEntries`、Android 解密加载端到端测试。
+- **加密 Mod 双密钥模式**：`encryptedArchive` 新增 `keyMode: "offline" | "server"`；离线模式用解密 Mod 内置离线公钥包装随机 DEK（`wrappedKey`/`ephemeralPublicKey`/`keySalt`），无需联网/不绑设备；服务器模式仍为制作组可选；两种模式共用同一套 `ArchiveCrypto` 解密核心。`sheep-crypto` 增加 `keygen` 与离线密钥包装/解包测试。
 - **工程化与构建修复**
 - **干净源码构建修复**：在父 `pom.xml` 中为 Maven Compiler 显式设置 `<proc>none</proc>`，避免 Sponge Mixin 注解处理器在缺少目标游戏类时导致 `sheep-api` / Mixin 示例的干净构建失败；补充 JDK 17 推荐说明、Maven Wrapper（`./mvnw`，Maven 3.9.11）与 GitHub Actions CI（`./mvnw -B clean test`、站点 `--check`）。
 - **发布脚本与文档一致**：新增 `scripts/make_release_archive.py`（仅用 Python 标准库），`scripts/package.sh` 在发布守卫后自动生成 `sheep-loader-android-<version>.zip`、源码 zip 及对应 `.sha256`（`--pc-only` 使用独立命名），无需系统 `zip` 命令；更新 `BUILDING.md`/`TESTING.md`。
