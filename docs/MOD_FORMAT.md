@@ -26,6 +26,9 @@
   "dependencies": {
     "sheep.api": ">=0.9.0, <2.0.0"
   },
+  "conflicts": {
+    "other.mod": ">=1.0.0"
+  },
   "loadAfter": ["other.mod"],
   "priority": 0,
   "entrypoints": {
@@ -44,11 +47,13 @@
 | `loaderApi` | 否 | 兼容的加载器 API 范围，默认 `*`；当前 API 为 `0.9.3`，推荐 `>=0.9.0, <2.0.0`（覆盖 0.9.0+ 与 1.0+），见 [API_STABILITY.md](API_STABILITY.md) |
 | `game` | 否 | 默认 `["*"]`；可写适配器 ID（`aoh3-win32-20241025`）、前缀通配符（`aoh3-win32-*`）或 `*` |
 | `dependencies` | 否 | 必需依赖：`{ "mod.id": ">=1.0.0" }`；使用 sheep-api 的 mod 必须写 `"sheep.api": ">=0.9.0, <2.0.0"` |
+| `conflicts` | 否 | 声明式冲突：`{ "mod.id": ">=1.0.0" }`（也可写 mod id 数组，等价于任意版本）；目标启用且版本满足时禁用**声明方**，详见下文 |
 | `loadAfter` | 否 | 仅影响顺序；目标不存在时忽略 |
 | `priority` | 否 | 整数，默认 0；越小越早加载；Kahn 排序平局决胜项 |
 | `entrypoints.main` | 否 | 加载器入口类，必须实现 `sheep.loader.api.ModInitializer`，public 无参构造（构造器可访问即可） |
 | `mixins` | 否 | Mixin 配置文件名（字符串或字符串数组），必须位于代码 jar 根部，如 `modid.mixins.json` |
 | `embeddedCode` | 否 | 显式声明嵌入代码（PC `.jar` / Android `.dex`），由 Mod 通过 `LoaderContext.runEmbeddedCode()` 按需调用；不会自动执行，详见下文 |
+| `encryptedArchive` | 否 | 声明整个 Mod（代码 + 资源）使用 `sheep-crypt-v1` 加密，需要安装 `sheep.crypto` 解密 Mod；加载器在 overlay/代码加载前解密，详见下文 |
 | `scripts` | 否 | JavaScript 脚本路径（字符串或数组），相对 mod 根目录，默认放在 `scripts/` 下；由 `sheep-api` 的 Nashorn 运行时加载 |
 | `scriptSandbox` | 否 | `true` 时给脚本启用 ClassFilter 白名单沙箱（`Java.type` 仅允许白名单类） |
 | `rules` | 否 | 声明式 JSON 规则文件（字符串或数组），相对 mod 根目录；格式见 [RULES.md](RULES.md) |
@@ -65,6 +70,23 @@
 - `~1.2.3`：`>=1.2.3` 且 `<1.3.0`。
 - 预发布后缀按字典序处理，`1.0.0-beta < 1.0.0`。
 - **API 冻结兼容写法**：`^0.9.x` 只覆盖 0.9.x，不能用于 1.0.0；需同时兼容 0.9.0+ 与 1.0+ 时请写 `>=0.9.0, <2.0.0`（`dependencies["sheep.api"]` 同理），详见 [API_STABILITY.md](API_STABILITY.md)。
+
+### 声明式冲突（`conflicts`）
+
+```json
+"conflicts": {
+  "other.mod": ">=1.0.0",
+  "legacy.mod": "*"
+}
+```
+
+也支持数组简写：`"conflicts": ["other.mod", "legacy.mod"]`（等价于对每个目标声明 `*`）。
+
+- 冲突只在目标 Mod **也处于启用状态**且其版本满足范围时触发；目标不存在、被 `config.json`/安全模式禁用、或版本不在范围内时忽略。Android 端内置 `sheep.api` 也被视为启用目标（版本为当前 API 版本）。
+- 触发时禁用**声明冲突的一方**，并在日志/`ModResolution.errors` 中写入明确原因（如 `conflicts with 'other.mod' version 1.2.0 (declared >=1.0.0)`）；依赖被禁用方声明的其它 Mod 也会因依赖缺失而禁用。双方互相声明冲突时两边都禁用。
+- 如果希望保留声明方，可在 `config.json` 的 `disabled` 中禁用冲突目标；冲突判断基于“先快照、再统一禁用”，结果与遍历顺序无关。
+- `conflicts` 是反向兼容的加法字段；旧加载器会忽略未知字段，因此依赖冲突保护的新 Mod 应同时声明包含该能力的 `loaderApi` 下限。
+- 这里的“冲突”是 Mod 之间的声明式互斥，不等同于多个 Mod 覆盖同一游戏文件的 load-order conflict（后者由 `preflight`/覆盖顺序处理）。
 
 ### Embedded code（显式声明、按需执行）
 
@@ -104,21 +126,52 @@ Mod 可以自带一个 `.jar`（PC）或 `.dex`（Android）作为嵌入代码�
 - Patcher 改包时默认在 Manifest 中加入 `INTERNET`、`ACCESS_NETWORK_STATE`（以及存储权限）；若 Mod 声明其它权限，需要用 `sheep-mobile-patcher patch <apk> --permission android.permission.CAMERA` 重新改包并在文件中声明，才能由加载器申请（详见 [MOBILE.md](MOBILE.md)）。
 - 权限是应用进程级能力，不会按 Mod 隔离，也无法在运行时单独收回；只应声明实际需要的权限并只运行可信 Mod。声明权限不会让加载器自动执行嵌入代码。
 
+### 加密 Mod（`encryptedArchive` / `sheep-crypt-v1`）
+
+Mod 可以用 `sheep-encrypt` 工具把整个 Mod（代码、`game/` 资源、`patches/`、`lang/`、`ctx.readResource` 资源等）放入一个加密归档，外层只保留明文 `mod.json` 与 `sheep.cipher/payload.zip`：
+
+```json
+{
+  "id": "my.encrypted.mod",
+  "version": "1.0.0",
+  "entrypoints": { "main": "com.example.MyMod" },
+  "dependencies": { "sheep.crypto": ">=0.1.0" },
+  "encryptedArchive": {
+    "archive": "sheep.cipher/payload.zip",
+    "format": "sheep-crypt-v1",
+    "keyId": "<随机 keyId>",
+    "serverUrl": "https://keys.example.com",
+    "clientToken": "<客户端验证 token>",
+    "expectedServerToken": "<期望服务器返回的认证 token>"
+  }
+}
+```
+
+- 归档是 **ZIP STORE 纯归档**（不使用 ZIP 自带加密）；每个文件独立 AES-256-GCM 加密，ZIP 条目名为不透明 id，真实路径仅存于加密清单中。
+- Android 加载器在解析阶段先加载已安装的 `sheep.crypto` 解密 Mod（把 `sheep-crypto-android.jar` 安装到 `sheep-mod/`，改包 APK 需要 `INTERNET` 权限），请求密钥服务器验证 token、解包每归档随机 DEK、逐文件解密；随后把解密条目用于：
+  - DEX 代码校验与 `InMemoryDexClassLoader` 加载解密后的 `classes*.dex`（可同时包含 PC `.class` 以支持双端加密 jar，Android 会忽略 `.class`）；
+  - `OverlayEngine`：覆盖文件、JSON 补丁、语言合并与普通 Mod 一致；
+  - `MobileLoaderContext.readResource()`：读取原 Mod 加密资源。
+- 外层 jar 不包含明文代码或资源；解密后的内容不写回 Mod 包。token/归档哈希/密文校验失败时该 Mod 被禁用并记录错误，不影响其他正常 Mod。
+- **限制**：第一版不支持加密 Mixin Mod、加密 `embeddedCode` 或加密归档内的 `android-permissions.json`（工具/解析器会给出明确错误）；启动时需要能访问密钥服务器（HTTP 请求在后台线程执行但会同步等待结果，默认超时 15 秒），离线时加密 Mod 加载失败。
+- **安全提示**：请求 token 存储在外层 `mod.json` 中，可被提取；服务端只能验证持有 token 的请求，不能证明客户端二进制未被修改。该机制提高直接复制/阅读资源的门槛，但内存解密始终可能被调试/转储；生产服务端应部署 HTTPS。
+
 ## 3. 解析、依赖与排序
 
 规则与 0.1.0 一致，新增 Mixin 校验：
 
 1. 剔除 `config.json` 中 `disabled`、`loaderApi` 不满足、`game` 不匹配的 mod。
 2. 必需依赖必须存在、未禁用且版本满足；否则禁用并记录原因。
-3. 依赖边（依赖 → 被依赖）、`loadAfter` 边（目标 → 声明方）、`config.order` 边（前 → 后）；Kahn 拓扑排序，`(priority, id)` 最小堆决胜。
-4. 环上及受环阻塞的 mod 全部禁用，重复检查依赖。
-5. 代码 mod 校验：
+3. 声明式冲突检查：对当前启用集合中版本匹配的目标，禁用声明 `conflicts` 的 Mod 并重新解析依赖。
+4. 依赖边（依赖 → 被依赖）、`loadAfter` 边（目标 → 声明方）、`config.order` 边（前 → 后）；Kahn 拓扑排序，`(priority, id)` 最小堆决胜。
+5. 环上及受环阻塞的 mod 全部禁用，重复检查依赖。
+6. 代码 mod 校验：
    - 入口类存在（有入口时）；
    - Mixin 配置资源存在于代码 jar 根部；
    - 不允许打包 `sheep/loader/**`；除 `sheep.api` 本身外不允许打包 `sheep/api/**`；
    - `embeddedCode` 平台文件存在且文件头合法，`android-permissions.json` 格式合法且仅用于声明了 `embeddedCode.dex` 的 Mod；
    - 同一 mod 内类重复、或与更早加载的 mod 类名重复 → 该 mod 禁用并重新排序。
-6. 最终顺序 `ordered` 从低到高；越靠后优先级越高；覆盖层文件、补丁、Mixin/入口初始化均按此顺序处理。
+7. 最终顺序 `ordered` 从低到高；越靠后优先级越高；覆盖层文件、补丁、Mixin/入口初始化均按此顺序处理。
 
 解析失败不会阻塞其他正常 mod；错误写入 `latest.log`，`sheep-doctor` 会列出最近的 `[ERROR]` 行。
 

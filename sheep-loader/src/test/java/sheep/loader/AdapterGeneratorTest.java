@@ -6,11 +6,15 @@ import org.junit.jupiter.api.io.TempDir;
 import sheep.loader.adapter.Adapter;
 import sheep.loader.adapter.AdapterGenerator;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -20,16 +24,42 @@ class AdapterGeneratorTest {
     @TempDir
     Path tmp;
 
+    private static List<Path> fixtureBuilds() {
+        List<Path> candidates = new ArrayList<Path>();
+        String configured = System.getProperty("sheep.test.game.fixtures");
+        if (configured == null || configured.trim().isEmpty()) {
+            configured = System.getenv("SHEEP_TEST_GAME_FIXTURES");
+        }
+        boolean explicit = configured != null && !configured.trim().isEmpty();
+        if (explicit) {
+            for (String segment : configured.split(Pattern.quote(File.pathSeparator))) {
+                for (String part : segment.split(",")) {
+                    if (!part.trim().isEmpty()) {
+                        candidates.add(Paths.get(part.trim()));
+                    }
+                }
+            }
+        } else {
+            candidates.add(Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar"));
+        }
+        List<Path> found = new ArrayList<Path>();
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                found.add(candidate);
+            }
+        }
+        if (explicit && found.isEmpty()) {
+            fail("SHEEP_TEST_GAME_FIXTURES / -Dsheep.test.game.fixtures was set but no readable game files were found: " + candidates);
+        }
+        return found;
+    }
+
     @Test
     void generatesValidAdapterForBothLocalGameBuilds() throws Exception {
-        Path oldExe = Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe");
-        Path newExe = Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe");
-        Path steamJar = Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar");
         int checked = 0;
-        for (Path exe : new Path[]{oldExe, newExe, steamJar}) {
-            if (!Files.isRegularFile(exe)) {
-                continue;
-            }
+        for (Path exe : fixtureBuilds()) {
             AdapterGenerator.Result r = AdapterGenerator.generate(exe);
             assertTrue(r.supported, "generator should support " + exe + " errors=" + r.errors + " missing=" + r.missingRequired);
             assertNotNull(r.json);
@@ -49,7 +79,8 @@ class AdapterGeneratorTest {
             assertEquals(adapter.adapterId, Adapter.fromJson(new String(Files.readAllBytes(out), StandardCharsets.UTF_8)).adapterId);
             checked++;
         }
-        Assumptions.assumeTrue(checked > 0, "No local aoh3.exe / Steam game.jar builds available for adapter generator test");
+        Assumptions.assumeTrue(checked > 0,
+                "No game fixtures available; set SHEEP_TEST_GAME_FIXTURES or -Dsheep.test.game.fixtures to run adapter generator tests");
     }
 
     @Test

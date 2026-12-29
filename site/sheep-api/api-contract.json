@@ -2,13 +2,11 @@
   "meta": {
     "name": "Sheep API Function Reference",
     "version": "0.9.3",
-    "generatedAt": "2026-12-28 14:49",
     "platforms": [
       "PC",
       "Android"
     ],
-    "source": "sheep-loader site generator",
-    "sourceCommit": "cb00f8844402a5c2af140af2b836f1ac43953ec0"
+    "source": "sheep-loader site generator"
   },
   "builds": [
     {

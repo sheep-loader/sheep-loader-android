@@ -12,6 +12,7 @@ sheep-mobile-patcher/src/main/resources/sheep/mobile/runtime.dex
 runtime-libs/
 
 # Logs and IDE / local state
+__pycache__/
 *.log
 .idea/
 *.iml

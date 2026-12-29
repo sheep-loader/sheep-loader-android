@@ -74,12 +74,23 @@ public final class OverlayEngine {
         public final int order;
         public final Path path;
         public final boolean archive;
+        /** When non-null, overlay content comes from decrypted in-memory entries instead of path/archive. */
+        public final Map<String, byte[]> virtualEntries;
 
         public Source(String modId, int order, Path path, boolean archive) {
             this.modId = modId;
             this.order = order;
             this.path = path;
             this.archive = archive;
+            this.virtualEntries = null;
+        }
+
+        public Source(String modId, int order, Map<String, byte[]> virtualEntries) {
+            this.modId = modId;
+            this.order = order;
+            this.path = null;
+            this.archive = false;
+            this.virtualEntries = virtualEntries;
         }
     }
 
@@ -99,16 +110,21 @@ public final class OverlayEngine {
         final int seq;
         final Path origin;
         final String entryName;
+        final byte[] data;
 
-        OverlayFile(String modId, int modIndex, int seq, Path origin, String entryName) {
+        OverlayFile(String modId, int modIndex, int seq, Path origin, String entryName, byte[] data) {
             this.modId = modId;
             this.modIndex = modIndex;
             this.seq = seq;
             this.origin = origin;
             this.entryName = entryName;
+            this.data = data;
         }
 
         byte[] readBytes() throws IOException {
+            if (data != null) {
+                return data;
+            }
             if (entryName == null) {
                 return Files.readAllBytes(origin);
             }
@@ -175,7 +191,9 @@ public final class OverlayEngine {
             log.warn("Unable to clean overlay cache " + this.cacheDir + ": " + e);
         }
         for (Source source : this.sources) {
-            if (source.archive) {
+            if (source.virtualEntries != null) {
+                scanVirtualEntries(source);
+            } else if (source.archive) {
                 scanArchive(source);
             } else {
                 scanDirectory(source);
@@ -325,6 +343,58 @@ public final class OverlayEngine {
         }
     }
 
+    private void scanVirtualEntries(Source source) {
+        Map<String, byte[]> sorted = new java.util.TreeMap<String, byte[]>();
+        for (Map.Entry<String, byte[]> e : source.virtualEntries.entrySet()) {
+            String rel = FileUtil.normalizeRelative(e.getKey());
+            if (rel == null || rel.isEmpty()) {
+                log.warn("Ignoring unsafe decrypted entry '" + e.getKey() + "' in " + source.modId);
+                continue;
+            }
+            sorted.put(rel, e.getValue());
+        }
+        Map<String, byte[]> archivePatches = new java.util.TreeMap<String, byte[]>();
+        Map<String, byte[]> archiveLang = new java.util.TreeMap<String, byte[]>();
+        for (Map.Entry<String, byte[]> e : sorted.entrySet()) {
+            String rel = e.getKey();
+            byte[] bytes = e.getValue();
+            if ("mod.json".equals(rel) || "android-permissions.json".equals(rel)
+                    || rel.startsWith("META-INF/") || rel.startsWith("lib/") || rel.startsWith("sheep.cipher/")
+                    || rel.endsWith(".class") || rel.endsWith(".mixins.json")) {
+                continue;
+            }
+            if (rel.startsWith("patches/")) {
+                if (rel.endsWith(".patch.json")) {
+                    archivePatches.put(rel, bytes);
+                }
+                continue;
+            }
+            if (rel.startsWith("scripts/") || rel.startsWith("rules/")) {
+                continue;
+            }
+            if (rel.startsWith("lang/")) {
+                if (rel.endsWith(".properties")) {
+                    archiveLang.put(rel.substring("lang/".length()), bytes);
+                }
+                continue;
+            }
+            if (isAllowedFile(rel)) {
+                addOverlayFileBytes(source, rel, bytes);
+            }
+        }
+        for (Map.Entry<String, byte[]> e : archivePatches.entrySet()) {
+            registerPatchFile(source, e.getKey(), e.getValue(), source.modId + "!encrypted!" + e.getKey());
+        }
+        for (Map.Entry<String, byte[]> e : archiveLang.entrySet()) {
+            String target = LanguageProperties.mapTarget(e.getKey());
+            if (target == null) {
+                log.warn("Ignoring unsupported language overlay path 'lang/" + e.getKey() + "' in " + source.modId);
+                continue;
+            }
+            registerLanguageFile(source, target, e.getValue(), source.modId + "!encrypted!lang/" + e.getKey());
+        }
+    }
+
     private void scanArchive(Source source) {
         // TreeMap keeps deterministic patch order inside one archive regardless of zip entry order.
         Map<String, byte[]> archivePatches = new java.util.TreeMap<String, byte[]>();
@@ -408,7 +478,18 @@ public final class OverlayEngine {
             filesByPath.put(rel, list);
         }
         int seq = list.size();
-        list.add(new OverlayFile(source.modId, source.order, seq, origin, entryName));
+        list.add(new OverlayFile(source.modId, source.order, seq, origin, entryName, null));
+        registerVirtualPath(rel);
+    }
+
+    private void addOverlayFileBytes(Source source, String rel, byte[] data) {
+        List<OverlayFile> list = filesByPath.get(rel);
+        if (list == null) {
+            list = new ArrayList<OverlayFile>();
+            filesByPath.put(rel, list);
+        }
+        int seq = list.size();
+        list.add(new OverlayFile(source.modId, source.order, seq, null, null, data));
         registerVirtualPath(rel);
     }
 
@@ -898,7 +979,7 @@ public final class OverlayEngine {
     }
 
     private Path materializeSingle(String rel, OverlayFile source) throws IOException {
-        if (source.entryName == null) {
+        if (source.data == null && source.entryName == null) {
             return source.origin;
         }
         Path out = cacheDir.resolve("resolved").resolve(rel).normalize();

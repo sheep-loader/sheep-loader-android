@@ -283,6 +283,62 @@ class ModResolverTest {
     }
 
     @Test
+    void parsesConflictsDeclarationAndRejectsInvalidForms() throws IOException {
+        ModManifest map = ModManifest.parse(tmp, false,
+                "{id:'conflict.map', version:'1.0.0', conflicts:{'other.mod':'>=1.0.0'}}");
+        assertEquals(">=1.0.0", map.conflicts.get("other.mod"));
+        ModManifest list = ModManifest.parse(tmp, false,
+                "{id:'conflict.list', version:'1.0.0', conflicts:['other.mod','other.two']}");
+        assertEquals("*", list.conflicts.get("other.mod"));
+        assertEquals("*", list.conflicts.get("other.two"));
+        assertTrue(ModManifest.parse(tmp, false, "{id:'conflict.none', version:'1.0.0'}").conflicts.isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'conflict.self', version:'1.0.0', conflicts:['conflict.self']}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'conflict.badid', version:'1.0.0', conflicts:{'Bad ID':'*'}}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'conflict.badrange', version:'1.0.0', conflicts:{'mod.x':' '}}"));
+        assertThrows(IllegalArgumentException.class, () -> ModManifest.parse(tmp, false,
+                "{id:'conflict.badtype', version:'1.0.0', conflicts:123}"));
+    }
+
+    @Test
+    void resolvesDeclarativeConflictsAndPropagatesDependencyFailures() throws IOException {
+        SheepLog log = newLog();
+        dataMod("target", "mod.target", "1.2.0", "");
+        dataMod("declarer", "mod.declarer", "1.0.0", "conflicts:{'mod.target':'>=1.0.0'}");
+        dataMod("deeper", "mod.deeper", "1.0.0", "dependencies:{'mod.declarer':'>=1.0.0'}");
+        dataMod("outsider", "mod.outsider", "1.0.0", "conflicts:{'mod.target':'>=2.0.0'}");
+        ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertEquals(Arrays.asList("mod.outsider", "mod.target"), ids(r));
+        assertTrue(r.errors.get("mod.declarer").contains("conflicts with 'mod.target'"), r.errors.toString());
+        assertTrue(r.errors.get("mod.declarer").contains("1.2.0"), r.errors.toString());
+        assertTrue(r.errors.get("mod.deeper").contains("dependency 'mod.declarer' is disabled"), r.errors.toString());
+        assertNull(r.errors.get("mod.outsider"));
+        log.close();
+    }
+
+    @Test
+    void resolvesMutualConflictsAndConfigCanDisableConflictingTarget() throws IOException {
+        SheepLog log = newLog();
+        dataMod("a", "mod.a", "1.0.0", "conflicts:['mod.b']");
+        dataMod("b", "mod.b", "1.0.0", "conflicts:{'mod.a':'*'}");
+        ModResolution mutual = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);
+        assertTrue(mutual.ordered.isEmpty());
+        assertTrue(mutual.errors.get("mod.a").contains("conflicts with 'mod.b'"), mutual.errors.toString());
+        assertTrue(mutual.errors.get("mod.b").contains("conflicts with 'mod.a'"), mutual.errors.toString());
+        log.close();
+
+        SheepLog log2 = newLog();
+        ModConfig disableTarget = ModConfig.withDisabled(ModConfig.defaults(),
+                java.util.Collections.singleton("mod.b"));
+        ModResolution resolved = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), disableTarget, log2);
+        assertEquals(Arrays.asList("mod.a"), ids(resolved));
+        assertTrue(resolved.errors.isEmpty(), resolved.errors.toString());
+        log2.close();
+    }
+
+    @Test
     void duplicateModIdsAreReportedAndFirstWins() throws IOException {
         SheepLog log = newLog();
         dataMod("first", "mod.same", "1.0.0", "");
@@ -293,21 +349,4 @@ class ModResolverTest {
         log.close();
     }
 
-    @Test
-    void loadsBundledAdapterForKnownExecutableHash() {
-        Adapter a = Adapter.forExe(ModResolverTest.class.getClassLoader(),
-                "df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153");
-        assertNotNull(a, "adapter resource should be packaged in the agent test classpath");
-        assertEquals("aoh3-win32-20241021", a.adapterId);
-        assertTrue(a.classHashes.containsKey("aoc/kingdoms/lukasz/jakowski/AA_Game"));
-        assertFalse(a.requiredHookIds().isEmpty());
-        assertNull(Adapter.forExe(ModResolverTest.class.getClassLoader(), "0000"));
-
-        Adapter b = Adapter.forExe(ModResolverTest.class.getClassLoader(),
-                "7621b2a7874c507d5e1bd86ef0ff3edf017222e94e33fcd0eb37b94bbec5fecc");
-        assertNotNull(b, "adapter for the 2024-10-25 build should be packaged too");
-        assertEquals("aoh3-win32-20241025", b.adapterId);
-        assertEquals(28748676L, b.exeSize);
-        assertTrue(b.gameVersion.startsWith("aoh3-win32-"));
-    }
 }

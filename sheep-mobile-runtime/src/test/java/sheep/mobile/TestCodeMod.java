@@ -21,12 +21,14 @@ public final class TestCodeMod implements ModInitializer {
     static volatile boolean embeddedRan;
     static volatile Object embeddedResult;
     static volatile Throwable embeddedError;
+    static volatile String extraResource;
 
     static void resetEmbedded() {
         embeddedDeclared = false;
         embeddedRan = false;
         embeddedResult = null;
         embeddedError = null;
+        extraResource = null;
     }
 
     @Override
@@ -41,6 +43,12 @@ public final class TestCodeMod implements ModInitializer {
             resourceRead = bytes != null && new String(bytes, java.nio.charset.StandardCharsets.UTF_8).contains("demo.code");
         } catch (Exception e) {
             resourceRead = false;
+        }
+        try {
+            byte[] extra = context.readResource("sheep-info.txt");
+            extraResource = extra == null ? null : new String(extra, java.nio.charset.StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            extraResource = null;
         }
         if (context.hasEmbeddedCode()) {
             embeddedDeclared = true;

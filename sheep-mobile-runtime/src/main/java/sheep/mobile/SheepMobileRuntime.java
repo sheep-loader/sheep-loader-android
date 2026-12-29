@@ -9,6 +9,8 @@ import sheep.loader.api.GameHooks;
 import sheep.loader.api.LoaderInfo;
 import sheep.loader.api.ModInfo;
 import sheep.loader.api.ModInitializer;
+import sheep.loader.crypto.EncryptedArchiveHandler;
+import sheep.loader.crypto.EncryptedModSupport;
 import sheep.loader.fs.OverlayEngine;
 import sheep.loader.fs.SheepFiles;
 import sheep.loader.log.SheepLog;
@@ -156,7 +158,8 @@ public final class SheepMobileRuntime {
                 initApi();
                 return;
             }
-            resolution = ModResolver.resolveAndroid(sheepHome, adapter, config, log);
+            EncryptedArchiveHandler decryptor = loadDecryptorHandler();
+            resolution = ModResolver.resolveAndroid(sheepHome, adapter, config, log, decryptor);
             activeMods.addAll(resolution.ordered);
             requestDeclaredPermissions();
             List<OverlayEngine.Source> sources = new ArrayList<OverlayEngine.Source>();
@@ -164,7 +167,12 @@ public final class SheepMobileRuntime {
             for (ModManifest m : activeMods) {
                 ModInfo info = new ModInfo(m.id, m.name, m.version, m.source, m.archive);
                 activeInfos.put(m.id, info);
-                sources.add(new OverlayEngine.Source(m.id, order++, m.source, m.archive));
+                Map<String, byte[]> decrypted = resolution.entriesFor(m.id);
+                if (decrypted != null) {
+                    sources.add(new OverlayEngine.Source(m.id, order++, decrypted));
+                } else {
+                    sources.add(new OverlayEngine.Source(m.id, order++, m.source, m.archive));
+                }
             }
             if (originalFiles == null) {
                 log.warn("Gdx.files is null at game create; overlay file wrapper was not installed");
@@ -297,10 +305,81 @@ public final class SheepMobileRuntime {
     private MobileLoaderContext contextFor(ModManifest m) {
         MobileLoaderContext ctx = contexts.get(m.id);
         if (ctx == null) {
-            ctx = new MobileLoaderContext(this, activeInfos.get(m.id), m);
+            Map<String, byte[]> decrypted = resolution == null ? null : resolution.entriesFor(m.id);
+            ctx = new MobileLoaderContext(this, activeInfos.get(m.id), m, decrypted);
             contexts.put(m.id, ctx);
         }
         return ctx;
+    }
+
+    /** Loads the sheep.crypto decryptor provider early (before mod resolution/overlay). */
+    private EncryptedArchiveHandler loadDecryptorHandler() {
+        Path source = EncryptedModSupport.findDecryptorSource(sheepHome);
+        if (source == null) {
+            return null;
+        }
+        try {
+            List<Path> jars = new ArrayList<Path>();
+            if (java.nio.file.Files.isRegularFile(source)) {
+                jars.add(source);
+            } else {
+                Path lib = source.resolve("lib");
+                if (java.nio.file.Files.isDirectory(lib)) {
+                    try (java.nio.file.DirectoryStream<Path> stream =
+                                 java.nio.file.Files.newDirectoryStream(lib, "*.jar")) {
+                        for (Path jar : stream) {
+                            if (java.nio.file.Files.isRegularFile(jar)) {
+                                jars.add(jar);
+                            }
+                        }
+                    }
+                }
+            }
+            List<byte[]> dexFiles = new ArrayList<byte[]>();
+            for (Path jar : jars) {
+                try (ZipFile zip = new ZipFile(jar.toFile())) {
+                    List<DexEntry> parts = new ArrayList<DexEntry>();
+                    Enumeration<? extends ZipEntry> en = zip.entries();
+                    while (en.hasMoreElements()) {
+                        ZipEntry e = en.nextElement();
+                        if (e.isDirectory()) {
+                            continue;
+                        }
+                        int idx = dexIndex(e.getName());
+                        if (idx <= 0) {
+                            continue;
+                        }
+                        try (InputStream in = zip.getInputStream(e)) {
+                            parts.add(new DexEntry(idx, readAll(in)));
+                        }
+                    }
+                    Collections.sort(parts, new Comparator<DexEntry>() {
+                        @Override public int compare(DexEntry a, DexEntry b) {
+                            return Integer.compare(a.index, b.index);
+                        }
+                    });
+                    for (DexEntry part : parts) {
+                        dexFiles.add(part.bytes);
+                    }
+                }
+            }
+            if (dexFiles.isEmpty()) {
+                log.warn("Decryptor mod " + source.getFileName() + " has no classes*.dex; encrypted mods unavailable");
+                return null;
+            }
+            ClassLoader loader = platform.loadDex("sheep.crypto", dexFiles,
+                    SheepMobileRuntime.class.getClassLoader());
+            Class<?> cls = Class.forName(EncryptedModSupport.PROVIDER_CLASS, true, loader);
+            Object instance = cls.getDeclaredConstructor().newInstance();
+            if (!(instance instanceof EncryptedArchiveHandler)) {
+                throw new IllegalStateException("decryptor provider does not implement EncryptedArchiveHandler");
+            }
+            log.info("Loaded content decryptor from " + source.getFileName());
+            return (EncryptedArchiveHandler) instance;
+        } catch (Throwable t) {
+            log.warn("Unable to load decryptor mod " + source.getFileName() + ": " + t.getMessage());
+            return null;
+        }
     }
 
     /** Loads an explicitly declared embedded DEX with the owning mod's classloader as parent. */
@@ -314,7 +393,8 @@ public final class SheepMobileRuntime {
 
     private void loadCodeMod(ModManifest m) {
         try {
-            List<byte[]> dexFiles = readDexFiles(m);
+            Map<String, byte[]> decrypted = resolution == null ? null : resolution.entriesFor(m.id);
+            List<byte[]> dexFiles = readDexFiles(m, decrypted);
             if (dexFiles.isEmpty()) {
                 log.error("Mod " + m.id + ": no classes.dex found in code jar(s); use 'sheep mobile pack-mod'");
                 return;
@@ -336,8 +416,26 @@ public final class SheepMobileRuntime {
         }
     }
 
-    private static List<byte[]> readDexFiles(ModManifest m) throws IOException {
+    private static List<byte[]> readDexFiles(ModManifest m, Map<String, byte[]> decrypted) throws IOException {
         List<DexEntry> entries = new ArrayList<DexEntry>();
+        if (decrypted != null) {
+            for (Map.Entry<String, byte[]> e : decrypted.entrySet()) {
+                int idx = dexIndex(e.getKey());
+                if (idx > 0) {
+                    entries.add(new DexEntry(idx, e.getValue()));
+                }
+            }
+            Collections.sort(entries, new Comparator<DexEntry>() {
+                @Override public int compare(DexEntry a, DexEntry b) {
+                    return Integer.compare(a.index, b.index);
+                }
+            });
+            List<byte[]> out = new ArrayList<byte[]>();
+            for (DexEntry e : entries) {
+                out.add(e.bytes);
+            }
+            return out;
+        }
         for (Path jar : m.codeJars) {
             try (ZipFile zip = new ZipFile(jar.toFile())) {
                 Enumeration<? extends ZipEntry> en = zip.entries();

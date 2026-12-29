@@ -112,6 +112,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
 - **嵌入 DEX 按需执行（`embeddedCode.dex`）**：Mod 可在 `mod.json` 显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
 - **Android 权限声明（`android-permissions.json`）**：声明了 `embeddedCode.dex` 的 Mod 可在 Mod 根目录（目录 Mod 根部或 JAR 根部条目）放置 `android-permissions.json`，例如 `{"permissions":["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"]}`。加载器解析时校验格式与权限名，启动时汇总所有启用 Mod 的声明，对改包 APK Manifest 中已声明但尚未授予的权限通过游戏 Activity 请求；未在 Manifest 声明的权限会警告跳过，未声明 `embeddedCode.dex` 却带该文件的 Mod 会被禁用。`INTERNET`/`ACCESS_NETWORK_STATE` 已由 patcher 默认加入 Manifest；其它危险权限（如 `CAMERA`）需用 `patch --permission android.permission.CAMERA` 对**原始 APK** 重新改包（旧版 patched APK 不含联网等新默认权限，也需要重新改包）。权限是应用级能力，不按 Mod 隔离；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Android 权限声明一节。
+- **加密 Mod（`sheep-crypt-v1`）**：把 `sheep-crypto-android.jar` 放入 `sheep-mod/` 后，可由加密工具生成只含明文 `mod.json` 与 `sheep.cipher/payload.zip` 的加密 Mod；加载器会在 overlay/DEX 加载前通过解密 Mod 向密钥服务器校验 token、获取随机 DEK 并逐文件解密，解密后的资源与 DEX 分别进入 overlay 和 `InMemoryDexClassLoader`。改包 APK 需要 `INTERNET` 权限（当前 patcher 默认已加入），启动时会同步等待密钥服务器响应（默认超时 15 秒）；第一版不支持加密 Mixin/embeddedCode/android-permissions。详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的加密 Mod 一节与 `sheep-crypto` 工程 README。
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
@@ -189,22 +190,22 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 ```bash
 # 限制 CPU 与内存的构建命令示例（2 核、Maven 最大堆 1.5G、单线程）：
 taskset -c 0,1 env MAVEN_OPTS="-Xmx1536m -XX:ActiveProcessorCount=2" \
-  mvn -q -T1 -pl sheep-core,sheep-api,sheep-mobile-runtime,sheep-mobile-patcher -am package -DskipTests
+  ./mvnw -q -T1 -pl sheep-core,sheep-api,sheep-mobile-runtime,sheep-mobile-patcher -am package -DskipTests
 
 # 生成运行时 DEX（需要 d8 与 android.jar）：
 bash scripts/build-mobile-runtime.sh
 
 # 仅运行手机运行时单元测试：
 taskset -c 0,1 env MAVEN_OPTS="-Xmx1g -XX:ActiveProcessorCount=2" \
-  mvn -q -T1 -pl sheep-mobile-runtime -am test
+  ./mvnw -q -T1 -pl sheep-mobile-runtime -am test
 
 # 可选：对真实 APK 的集成测试（较慢，重打包约 780MB）：
 taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
-  mvn -q -T1 -pl sheep-mobile-patcher -am test \
+  ./mvnw -q -T1 -pl sheep-mobile-patcher -am test \
   -Dsheep.test.apk=/path/to/inner.apk
 ```
 
-`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar` 与文档 → 运行发布守卫。发布包**不包含任何示例/测试 mod**（`examples/` 仅保留在源码仓库，供开发调试）；需要示例时可自行用 `pack-mod` 转换源码仓库里的示例。
+`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar` 与文档 → 运行发布守卫 → 生成发布 zip、源码 zip 与 `.sha256`。发布包**不包含任何示例/测试 mod**（`examples/` 仅保留在源码仓库，供开发调试）；需要示例时可自行用 `pack-mod` 转换源码仓库里的示例。
 
 发布守卫会检查：发布包内没有任何 `.apk`/游戏类/游戏资源，拒绝任何 `examples/`，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`，工具 jar 中不允许出现 `aoc/`、`com/badlogic/` 等游戏/引擎类。
 

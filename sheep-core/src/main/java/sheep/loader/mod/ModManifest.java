@@ -26,6 +26,8 @@ public final class ModManifest {
     public final String loaderApi;
     public final List<String> gameVersions;
     public final Map<String, String> dependencies;
+    /** Declarative conflicts: target mod id -> SemVer range (empty range means any version). */
+    public final Map<String, String> conflicts;
     public final List<String> loadAfter;
     public final String mainClass;
     public final List<String> mixins;
@@ -34,6 +36,8 @@ public final class ModManifest {
     public final String embeddedDex;
     public final String embeddedEntry;
     public final String embeddedMethod;
+    /** Optional encrypted archive declaration; decrypted by the sheep.crypto mod before overlay/code loading. */
+    public final EncryptedArchive encryptedArchive;
     /** Optional raw metadata flag used by the 8218 easter egg; only meaningful with name "8218". */
     public final boolean rainfall;
     public final int priority;
@@ -41,9 +45,31 @@ public final class ModManifest {
     public final boolean archive;
     public final List<Path> codeJars;
 
+    /** Parsed {@code encryptedArchive} block in an outer encrypted mod manifest. */
+    public static final class EncryptedArchive {
+        public final String path;
+        public final String format;
+        public final String keyId;
+        public final String serverUrl;
+        public final String clientToken;
+        public final String expectedServerToken;
+
+        EncryptedArchive(String path, String format, String keyId, String serverUrl,
+                         String clientToken, String expectedServerToken) {
+            this.path = path;
+            this.format = format;
+            this.keyId = keyId;
+            this.serverUrl = serverUrl;
+            this.clientToken = clientToken;
+            this.expectedServerToken = expectedServerToken;
+        }
+    }
+
     private ModManifest(String id, String name, String version, String loaderApi, List<String> gameVersions,
-                        Map<String, String> dependencies, List<String> loadAfter, String mainClass, List<String> mixins,
+                        Map<String, String> dependencies, Map<String, String> conflicts, List<String> loadAfter,
+                        String mainClass, List<String> mixins,
                         String embeddedJar, String embeddedDex, String embeddedEntry, String embeddedMethod,
+                        EncryptedArchive encryptedArchive,
                         boolean rainfall, int priority, Path source, boolean archive, List<Path> codeJars) {
         this.id = id;
         this.name = name;
@@ -51,6 +77,7 @@ public final class ModManifest {
         this.loaderApi = loaderApi;
         this.gameVersions = Collections.unmodifiableList(gameVersions);
         this.dependencies = Collections.unmodifiableMap(dependencies);
+        this.conflicts = Collections.unmodifiableMap(conflicts);
         this.loadAfter = Collections.unmodifiableList(loadAfter);
         this.mainClass = mainClass;
         this.mixins = Collections.unmodifiableList(mixins);
@@ -58,6 +85,7 @@ public final class ModManifest {
         this.embeddedDex = embeddedDex;
         this.embeddedEntry = embeddedEntry;
         this.embeddedMethod = embeddedMethod;
+        this.encryptedArchive = encryptedArchive;
         this.rainfall = rainfall;
         this.priority = priority;
         this.source = source;
@@ -76,6 +104,11 @@ public final class ModManifest {
     /** True when the manifest explicitly declared an embedded jar/dex capability. */
     public boolean hasEmbeddedCode() {
         return embeddedJar != null || embeddedDex != null;
+    }
+
+    /** True when this mod package carries an encrypted archive handled by sheep.crypto. */
+    public boolean hasEncryptedArchive() {
+        return encryptedArchive != null;
     }
 
     public boolean hasCodeJars() {
@@ -119,6 +152,7 @@ public final class ModManifest {
         String loaderApi = Json.asString(root.get("loaderApi"), "*");
         List<String> game = stringList(root.get("game"), Collections.<String>singletonList("*"));
         Map<String, String> deps = stringMap(root.get("dependencies"));
+        Map<String, String> conflicts = parseConflicts(root.get("conflicts"), id);
         List<String> after = stringList(root.get("loadAfter"), Collections.<String>emptyList());
         Map<String, Object> entrypoints = Json.asObject(root.get("entrypoints"));
         String mainClass = null;
@@ -189,6 +223,7 @@ public final class ModManifest {
                 throw new IllegalArgumentException("'embeddedCode.dex' requires 'embeddedCode.entry' class name");
             }
         }
+        EncryptedArchive encryptedArchive = parseEncryptedArchive(root.get("encryptedArchive"));
         boolean rainfall = hasRainfallFlag(root);
 
         List<Path> codeJars = new ArrayList<Path>();
@@ -219,8 +254,83 @@ public final class ModManifest {
         if (!rainfall && metadata != null) {
             rainfall = hasRainfallFlag(metadata);
         }
-        return new ModManifest(id, name, version, loaderApi, game, deps, after, mainClass, mixins,
-                embeddedJar, embeddedDex, embeddedEntry, embeddedMethod, rainfall, priority, source, archive, codeJars);
+        return new ModManifest(id, name, version, loaderApi, game, deps, conflicts, after, mainClass, mixins,
+                embeddedJar, embeddedDex, embeddedEntry, embeddedMethod, encryptedArchive,
+                rainfall, priority, source, archive, codeJars);
+    }
+
+    private static EncryptedArchive parseEncryptedArchive(Object raw) {
+        if (raw == null) {
+            return null;
+        }
+        Map<String, Object> obj = Json.asObject(raw);
+        if (obj == null) {
+            throw new IllegalArgumentException("'encryptedArchive' must be an object");
+        }
+        String path = embeddedPath(obj.get("archive"), ".zip", "encryptedArchive.archive");
+        if (path == null) {
+            throw new IllegalArgumentException("'encryptedArchive' requires an 'archive' path");
+        }
+        String format = optionalString(obj.get("format"), "sheep-crypt-v1", "encryptedArchive.format");
+        if (format == null || format.isEmpty()) {
+            format = "sheep-crypt-v1";
+        }
+        return new EncryptedArchive(path, format,
+                optionalString(obj.get("keyId"), "", "encryptedArchive.keyId"),
+                optionalString(obj.get("serverUrl"), "", "encryptedArchive.serverUrl"),
+                optionalString(obj.get("clientToken"), "", "encryptedArchive.clientToken"),
+                optionalString(obj.get("expectedServerToken"), "", "encryptedArchive.expectedServerToken"));
+    }
+
+    private static String optionalString(Object raw, String fallback, String field) {
+        if (raw == null) {
+            return fallback;
+        }
+        if (!(raw instanceof String)) {
+            throw new IllegalArgumentException("'" + field + "' must be a string");
+        }
+        return ((String) raw).trim();
+    }
+
+    private static Map<String, String> parseConflicts(Object raw, String ownerId) {
+        Map<String, String> out = new LinkedHashMap<String, String>();
+        if (raw == null) {
+            return out;
+        }
+        List<Object> list = Json.asArray(raw);
+        if (list != null) {
+            for (Object item : list) {
+                if (!(item instanceof String) || ((String) item).trim().isEmpty()) {
+                    throw new IllegalArgumentException("'conflicts' array must contain non-empty mod ids");
+                }
+                String target = ((String) item).trim();
+                validateConflictTarget(target, ownerId);
+                out.put(target, "*");
+            }
+            return out;
+        }
+        Map<String, Object> map = Json.asObject(raw);
+        if (map == null) {
+            throw new IllegalArgumentException("'conflicts' must be an object of mod id to version range or an array of mod ids");
+        }
+        for (Map.Entry<String, Object> e : map.entrySet()) {
+            String target = e.getKey() == null ? "" : e.getKey().trim();
+            validateConflictTarget(target, ownerId);
+            if (!(e.getValue() instanceof String) || ((String) e.getValue()).trim().isEmpty()) {
+                throw new IllegalArgumentException("'conflicts." + target + "' must be a non-empty version range string");
+            }
+            out.put(target, ((String) e.getValue()).trim());
+        }
+        return out;
+    }
+
+    private static void validateConflictTarget(String target, String ownerId) {
+        if (!ID_PATTERN.matcher(target).matches() || target.contains("..")) {
+            throw new IllegalArgumentException("invalid mod id '" + target + "' in 'conflicts'");
+        }
+        if (target.equals(ownerId)) {
+            throw new IllegalArgumentException("mod '" + ownerId + "' cannot conflict with itself");
+        }
     }
 
     private static String embeddedPath(Object raw, String extension, String field) {

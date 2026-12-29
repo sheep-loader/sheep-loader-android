@@ -37,15 +37,19 @@ if [ "$missing" = "1" ]; then
 fi
 
 cd "${ROOT}"
+MVN="./mvnw"
+if [ ! -x "${MVN}" ]; then
+  MVN="mvn"
+fi
 if [ "$PC_ONLY" = "1" ]; then
   echo "[package] PC-only mode: building desktop loader/installer modules only"
-  mvn -q -T1 -pl "${PC_MODULES}" -am package
+  "${MVN}" -q -B -T1 -pl "${PC_MODULES}" -am package
 else
   # 1. Build shared core/API/runtime classes and assemble the Android runtime DEX embedded in the patcher.
-  mvn -q -pl sheep-mobile-runtime -am compile
+  "${MVN}" -q -B -pl sheep-mobile-runtime -am compile
   bash scripts/build-mobile-runtime.sh
   # 2. Build all modules (includes sheep-mobile-patcher fat jar and example mods).
-  mvn -q package
+  "${MVN}" -q -B package
 fi
 
 rm -rf "${DIST}"
@@ -76,7 +80,18 @@ find "${DIST}" -name '*.tmp' -delete
 
 if [ "$PC_ONLY" = "1" ]; then
   python3 scripts/verify-release.py "${DIST}" --pc-only
+  ARCHIVE_BASE="sheep-loader-${VERSION}-pc-only"
+  SOURCE_PREFIX="sheep-loader-${VERSION}-pc-only"
 else
   python3 scripts/verify-release.py "${DIST}"
+  ARCHIVE_BASE="sheep-loader-android-${VERSION}"
+  SOURCE_PREFIX="sheep-loader-android-${VERSION}"
 fi
 echo "[package] ${DIST}"
+
+python3 scripts/make_release_archive.py \
+  --dist dist \
+  --folder "${NAME}" \
+  --binary "${ARCHIVE_BASE}.zip" \
+  --source "${ARCHIVE_BASE}-src.zip" \
+  --source-prefix "${SOURCE_PREFIX}"

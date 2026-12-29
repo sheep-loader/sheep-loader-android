@@ -1,6 +1,6 @@
 # Sheep Authorized Closed-Source License（授权闭源许可）
 
-Copyright (C) 2026 sheep-loader 项目作者（版权持有人，以下简称“许可方”）
+Copyright (C) 2026 sheep_mc（GitHub: @sheep-mc；版权持有人，以下简称“许可方”）
 
 本文件是 sheep-loader 项目（包括 sheep-loader、sheep-api、sheep-installer、示例、文档以及依 `CLA.md` 接受的贡献，以下称“本作品”）的**双许可证方案**之一。本作品同时以 **GPL-3.0-or-later**（见 `LICENSE`）授权；使用者可以选择遵守 GPL-3.0-or-later，或者仅在取得许可方书面授权后适用本许可。
 
@@ -16,7 +16,7 @@ Copyright (C) 2026 sheep-loader 项目作者（版权持有人，以下简称“
 
 1. 在任何分发物（包括闭源软件、安装包、压缩包、二进制、源码仓库、关于/致谢页面、文档或显著位置）中保留以下署名和版权声明，不得删除、遮挡或改写：
    - `Based on sheep-loader`
-   - `Copyright (C) 2026 sheep-loader 项目作者`
+   - `Copyright (C) 2026 sheep_mc`
 2. 必须保留本许可与 GPL 许可的链接或副本，并明确说明被许可方使用的是经许可方授权的闭源许可。
 3. 不得使用许可方或本作品作者的名义为被许可方的产品背书，除非取得单独书面同意。
 

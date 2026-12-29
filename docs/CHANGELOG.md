@@ -1,5 +1,15 @@
 # Changelog
 
+## 未发布 — 工程化与加密 Mod 支持
+- **加密 Mod（`sheep-crypt-v1`）**：新增 `encryptedArchive` 外层声明与 Android 运行时解析前解密流程；配套独立工程 `sheep-crypto`（独立 core `.jar/.dex`、PC/Android 解密 Mod、加密工具、参考密钥服务端）。归档使用 ZIP STORE 纯归档并对每个文件独立 AES-256-GCM 加密；`game/` 资源、`patches/`、`lang/` 与 `MobileLoaderContext.readResource` 通过解密条目加载，DEX 通过 `InMemoryDexClassLoader` 在内存加载。密钥通过服务端 token 校验 + ECDH/HKDF 包装随机 DEK 下发，支持 `serverUrl`/`clientToken`/`expectedServerToken`；第一版不支持加密 Mixin/embeddedCode/android-permissions。新增 `OverlayEngine` 虚拟条目源、`ModResolution.decryptedEntries`、Android 解密加载端到端测试。
+- **工程化与构建修复**
+- **干净源码构建修复**：在父 `pom.xml` 中为 Maven Compiler 显式设置 `<proc>none</proc>`，避免 Sponge Mixin 注解处理器在缺少目标游戏类时导致 `sheep-api` / Mixin 示例的干净构建失败；补充 JDK 17 推荐说明、Maven Wrapper（`./mvnw`，Maven 3.9.11）与 GitHub Actions CI（`./mvnw -B clean test`、站点 `--check`）。
+- **发布脚本与文档一致**：新增 `scripts/make_release_archive.py`（仅用 Python 标准库），`scripts/package.sh` 在发布守卫后自动生成 `sheep-loader-android-<version>.zip`、源码 zip 及对应 `.sha256`（`--pc-only` 使用独立命名），无需系统 `zip` 命令；更新 `BUILDING.md`/`TESTING.md`。
+- **声明式冲突 `conflicts`**：`mod.json` 新增可选 `conflicts`（`mod id -> SemVer 范围` 对象或 mod id 数组）；解析器在冲突目标启用且版本匹配时禁用声明方、传播依赖失败并支持双方互斥（Android 端内置 `sheep.api` 也按当前 API 版本参与判断）；配置禁用目标可解除冲突。新增解析/互斥/配置覆盖测试和 `MOD_FORMAT.md` 文档。
+- **测试结构补强**：纯 `sheep-core` 测试（`JsonTest`、`SemVerTest`、`LanguagePropertiesTest`、`LoggingTest`、`OverlayEngineTest`、`ModResolverTest`、`SheepFilesTest`）迁入 `sheep-core/src/test`；新增安装/升级备份/回滚/卸载生命周期与 `ModTools` 密钥/签名/验签/篡改/本地安装/脚手架测试；`GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` 支持 `SHEEP_TEST_GAME_FIXTURES` 或 `-Dsheep.test.game.fixtures`，显式配置无效时失败而非静默跳过。
+- **站点生成确定性**：`generate-api-html.py` 从 `Adapter.java` 读取版本（不再硬编码），移除生成时间/当前提交号等非确定字段，新增 `--check` 模式并在 CI 校验，站点可复现。
+- **许可证主体明确**：`LICENSE-CLOSED-SOURCE.md` 与 README 的版权持有人统一为 `sheep_mc`（GitHub `@sheep-mc`），与 CLA 保持一致。
+
 ## 0.9.3 — UI input, CJK font & declareWar crash fixes
 - Fixed unclickable custom UI at the root: full-screen `screenLayer` and `UiLayer` groups now use `Touchable.childrenOnly` (the topmost DEBUG layer previously swallowed every Stage hit); toolbar/ModManager root tables no longer block lower layers. The UI input processor also reattaches itself each frame if the game or another mod replaces `Gdx.input`'s `InputProcessor` (recursively checking `InputMultiplexer` chains to avoid double-wrapping), pointer input tries candidate coordinate mappings with a pointer-sticky mapping across down/drag/up and logs candidate hit types, and the 8218 modal accepts any left click (plus Esc/Enter/Space) as a top-level fallback.
 - The 8218 modal now displays `团协会-rainfall-8218不出品`, uses the game's bundled CJK font, and closes from OK, backdrop, any left click, Esc, Enter or Space.

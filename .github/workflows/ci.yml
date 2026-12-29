@@ -1,0 +1,67 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Clean test and site check (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Clean test with Maven Wrapper
+        run: ./mvnw -B clean test
+
+      - name: Report skipped game-fixture/APK tests
+        run: |
+          python3 - <<'PY'
+          import glob, xml.etree.ElementTree as ET
+          skipped = []
+          for path in glob.glob('*/target/surefire-reports/TEST-*.xml'):
+              root = ET.parse(path).getroot()
+              for case in root.findall('testcase'):
+                  if case.find('skipped') is not None:
+                      skipped.append(f"{case.attrib.get('classname')}.{case.attrib.get('name')}")
+          print(f"Skipped tests ({len(skipped)}); game fixture tests stay skipped unless SHEEP_TEST_GAME_FIXTURES / -Dsheep.test.game.fixtures is provided, and APK integration tests require -Dsheep.test.apk:")
+          for item in skipped:
+              print(" -", item)
+          PY
+
+      - name: Check generated API site is current
+        run: python3 scripts/generate-api-html.py --check
+
+      - name: Verify Android release packaging and archives
+        run: |
+          mkdir -p runtime-libs
+          ./mvnw -q -B dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+          cp "$HOME/.m2/repository/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar" \
+             runtime-libs/sponge-mixin-0.15.5.jar
+          for a in asm asm-tree asm-commons asm-util asm-analysis; do
+            ./mvnw -q -B dependency:get -Dartifact=org.ow2.asm:$a:9.6
+            cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
+          done
+          ./mvnw -q -B dependency:get -Dartifact=com.badlogicgames.gdx:gdx:1.12.1
+          bash scripts/package.sh
+          ls -l dist/sheep-loader-android-0.9.3.zip dist/sheep-loader-android-0.9.3-src.zip
+
+      - name: Upload release archive artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheep-loader-android-release
+          path: |
+            dist/sheep-loader-android-*.zip
+            dist/sheep-loader-android-*.zip.sha256
+          if-no-files-found: error

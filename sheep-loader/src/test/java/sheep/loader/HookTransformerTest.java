@@ -10,6 +10,7 @@ import org.objectweb.asm.util.CheckClassAdapter;
 import sheep.loader.asm.HookTransformer;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.io.PrintWriter;
 import java.io.StringWriter;
@@ -22,6 +23,7 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -61,20 +63,48 @@ class HookTransformerTest {
             "aoc/kingdoms/lukasz/events/EventOption"
     };
 
-    @Test
-    void transformsBothSupportedBuildsAndPassesAsmVerification() throws Exception {
-        Path oldExe = Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe");
-        Path newExe = Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe");
-        Path steamJar = Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar");
-        int tested = 0;
-        Set<String> availableHooks = sheepHookSignatures();
-        for (Path target : new Path[]{oldExe, newExe, steamJar}) {
-            if (Files.isRegularFile(target)) {
-                verifyBuild(target, availableHooks);
-                tested++;
+    private static List<Path> fixtureBuilds() {
+        List<Path> candidates = new ArrayList<Path>();
+        String configured = System.getProperty("sheep.test.game.fixtures");
+        if (configured == null || configured.trim().isEmpty()) {
+            configured = System.getenv("SHEEP_TEST_GAME_FIXTURES");
+        }
+        boolean explicit = configured != null && !configured.trim().isEmpty();
+        if (explicit) {
+            for (String segment : configured.split(Pattern.quote(File.pathSeparator))) {
+                for (String part : segment.split(",")) {
+                    if (!part.trim().isEmpty()) {
+                        candidates.add(Paths.get(part.trim()));
+                    }
+                }
+            }
+        } else {
+            candidates.add(Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar"));
+        }
+        List<Path> found = new ArrayList<Path>();
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                found.add(candidate);
             }
         }
-        Assumptions.assumeTrue(tested > 0, "No local aoh3.exe / Steam game.jar builds available for offline transform smoke test");
+        if (explicit && found.isEmpty()) {
+            fail("SHEEP_TEST_GAME_FIXTURES / -Dsheep.test.game.fixtures was set but no readable game files were found: " + candidates);
+        }
+        return found;
+    }
+
+    @Test
+    void transformsBothSupportedBuildsAndPassesAsmVerification() throws Exception {
+        int tested = 0;
+        Set<String> availableHooks = sheepHookSignatures();
+        for (Path target : fixtureBuilds()) {
+            verifyBuild(target, availableHooks);
+            tested++;
+        }
+        Assumptions.assumeTrue(tested > 0,
+                "No game fixtures available; set SHEEP_TEST_GAME_FIXTURES or -Dsheep.test.game.fixtures to run offline transform tests");
         assertTrue(tested > 0);
     }
 

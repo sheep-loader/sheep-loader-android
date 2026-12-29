@@ -13,6 +13,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -21,17 +22,24 @@ public final class MobileLoaderContext implements LoaderContext, SheepLogger {
     private final SheepMobileRuntime runtime;
     private final ModInfo modInfo;
     private final ModManifest manifest;
+    private final Map<String, byte[]> decryptedEntries;
     private final Path configDir;
     private ClassLoader embeddedLoader;
 
     MobileLoaderContext(SheepMobileRuntime runtime, ModInfo modInfo) {
-        this(runtime, modInfo, null);
+        this(runtime, modInfo, null, null);
     }
 
     MobileLoaderContext(SheepMobileRuntime runtime, ModInfo modInfo, ModManifest manifest) {
+        this(runtime, modInfo, manifest, null);
+    }
+
+    MobileLoaderContext(SheepMobileRuntime runtime, ModInfo modInfo, ModManifest manifest,
+                        Map<String, byte[]> decryptedEntries) {
         this.runtime = runtime;
         this.modInfo = modInfo;
         this.manifest = manifest;
+        this.decryptedEntries = decryptedEntries;
         Path dir = runtime.sheepHome().resolve(".sheep").resolve("config").resolve(modInfo.id());
         try {
             Files.createDirectories(dir);
@@ -76,6 +84,12 @@ public final class MobileLoaderContext implements LoaderContext, SheepLogger {
         for (String part : normalized.split("/")) {
             if ("..".equals(part) || ".".equals(part) || part.isEmpty()) {
                 throw new IllegalArgumentException("invalid resource path: " + relativePath);
+            }
+        }
+        if (decryptedEntries != null) {
+            byte[] decrypted = decryptedEntries.get(normalized);
+            if (decrypted != null) {
+                return decrypted.clone();
             }
         }
         Path source = modInfo.source();

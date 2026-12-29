@@ -11,6 +11,7 @@ import sheep.api.ui.ScreenId;
 import sheep.api.ui.ScreenIds;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -21,9 +22,11 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -47,20 +50,48 @@ class GameContractTest {
     private static final String DIP = "aoc/kingdoms/lukasz/map/diplomacy/Diplomacy";
     private static final String DIPM = "aoc/kingdoms/lukasz/map/diplomacy/DiplomacyManager";
 
+    private static List<Path> fixtureBuilds() {
+        List<Path> candidates = new ArrayList<Path>();
+        String configured = System.getProperty("sheep.test.game.fixtures");
+        if (configured == null || configured.trim().isEmpty()) {
+            configured = System.getenv("SHEEP_TEST_GAME_FIXTURES");
+        }
+        boolean explicit = configured != null && !configured.trim().isEmpty();
+        if (explicit) {
+            for (String segment : configured.split(Pattern.quote(File.pathSeparator))) {
+                for (String part : segment.split(",")) {
+                    if (!part.trim().isEmpty()) {
+                        candidates.add(Paths.get(part.trim()));
+                    }
+                }
+            }
+        } else {
+            candidates.add(Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe"));
+            candidates.add(Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar"));
+        }
+        List<Path> found = new ArrayList<Path>();
+        for (Path candidate : candidates) {
+            if (Files.isRegularFile(candidate)) {
+                found.add(candidate);
+            }
+        }
+        if (explicit && found.isEmpty()) {
+            assertFalse(found.isEmpty(),
+                    "SHEEP_TEST_GAME_FIXTURES / -Dsheep.test.game.fixtures was set but no readable game files were found: " + candidates);
+        }
+        return found;
+    }
+
     @Test
     void reflectionTargetsExistInAllAvailableGameBuilds() throws Exception {
-        Path[] builds = {
-                Paths.get("/home/sheep_mc/CWR历史时代3/aoh3.exe"),
-                Paths.get("/home/sheep_mc/aoh3-system/aoh3.exe"),
-                Paths.get("/home/sheep_mc/aoh3-system/Age_of_History_3_steam/game.jar")
-        };
         int tested = 0;
-        for (Path build : builds) {
-            if (!Files.isRegularFile(build)) continue;
+        for (Path build : fixtureBuilds()) {
             verifyBuild(build);
             tested++;
         }
-        Assumptions.assumeTrue(tested > 0, "No local game builds available for contract test");
+        Assumptions.assumeTrue(tested > 0,
+                "No game fixtures available; set SHEEP_TEST_GAME_FIXTURES or -Dsheep.test.game.fixtures to run offline contract tests");
         assertTrue(tested > 0);
     }
 

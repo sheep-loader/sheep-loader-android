@@ -2,15 +2,26 @@
 
 ## 1. 构建与打包
 
-需要 JDK（与各模块 `pom.xml` 目标一致）、Maven 与 Python 3；完整 Android 发布包（含修改工具与手机运行时 DEX）还需要 Android SDK（`d8`、`android.jar`）与 libGDX 1.12.1 核心 jar。
+- **JDK**：推荐 **JDK 17 LTS**（CI 使用 Temurin 17）；项目字节码目标为 Java 8（`maven.compiler.release=8`），更新的 JDK 通常也可构建。
+- **Maven**：使用仓库自带的 Maven Wrapper（`./mvnw`，Maven 3.9.11），无需系统预装 Maven。
+- **Python 3**：用于发布守卫、发布包 zip/校验文件生成和 API 函数表生成。
+- **Android 工具（仅完整手机包）**：Android SDK（`d8`、`android.jar`）与 libGDX 1.12.1 核心 jar。
+- 不需要预装游戏文件或游戏类即可执行 `./mvnw clean test`。`sheep-api` 与 Mixin 示例通过 Maven Compiler 的 `<proc>none</proc>` 关闭了 Sponge Mixin 注解处理器（该处理器会自动发现并要求目标游戏类，仅用于混淆映射）；运行时 Mixin 不受影响，目标/契约校验由可选的离线 fixture 测试负责。
 
 ```bash
 cd sheep-loader-android
-mvn test                         # 单元测试（PC 共享模块 + 手机运行时 + patcher 离线测试）
-bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 dist/sheep-loader-0.9.3 → 发布守卫
+./mvnw clean test                # 干净构建 + 全部单元测试（PC 共享模块 + 手机运行时 + patcher 离线测试）
+bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 dist/sheep-loader-0.9.3 → 发布守卫 → 生成 zip/校验文件
 bash scripts/package.sh --pc-only  # 可选：只构建 PC 共享基线模块（不生成 DEX，不包含手机端 jar 与 docs/MOBILE.md）
-python3 scripts/generate-api-html.py  # 重新生成 site/sheep-api/ 函数表网页与 api-contract.json
+python3 scripts/generate-api-html.py          # 重新生成 site/sheep-api/ 函数表网页与 api-contract.json
+python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码一致（CI 会运行）
 ```
+
+### 离线游戏 fixture 测试（可选）
+
+`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为 skipped。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
+
+站点版本号从 `sheep-core/.../Adapter.java` 的 `API_VERSION`（回退 `LOADER_VERSION`/pom）读取，生成内容不包含当前时间或 git 提交号，因此可复现；新增 API/修改平台矩阵后请重新生成并提交站点。
 
 `build-mobile-runtime.sh` 依赖的环境变量（可自动探测）：
 
@@ -47,17 +58,17 @@ python3 scripts/generate-api-html.py  # 重新生成 site/sheep-api/ 函数表�
 
 ```bash
 # 只编译共享核心/API/运行时并运行手机运行时单元测试
-mvn -q -T1 -pl sheep-mobile-runtime -am test
+./mvnw -q -T1 -pl sheep-mobile-runtime -am test
 
-# 单独重新生成运行时 DEX（需先 mvn compile 生成 sheep-core/sheep-api/sheep-mobile-runtime 的 target/classes）
-mvn -q -T1 -pl sheep-mobile-runtime -am compile
+# 单独重新生成运行时 DEX（需先 compile 生成 sheep-core/sheep-api/sheep-mobile-runtime 的 target/classes）
+./mvnw -q -T1 -pl sheep-mobile-runtime -am compile
 bash scripts/build-mobile-runtime.sh
 
 # 可选：对真实 APK 运行 patcher 集成测试（较慢，重打包约 780MB；需用户自备内层 APK）
-mvn -q -T1 -pl sheep-mobile-patcher -am test -Dsheep.test.apk=/path/to/inner.apk
+./mvnw -q -T1 -pl sheep-mobile-patcher -am test -Dsheep.test.apk=/path/to/inner.apk
 ```
 
-资源受限环境可限制 CPU/堆（示例）：`taskset -c 0,1 env MAVEN_OPTS="-Xmx1536m -XX:ActiveProcessorCount=2" mvn -q -T1 ...`。
+资源受限环境可限制 CPU/堆（示例）：`taskset -c 0,1 env MAVEN_OPTS="-Xmx1536m -XX:ActiveProcessorCount=2" ./mvnw -q -T1 ...`。
 
 ---
 
@@ -80,11 +91,11 @@ runtime-libs/
 ```bash
 cd sheep-loader-android   # 仓库根目录
 mkdir -p runtime-libs
-mvn -q dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+./mvnw -q dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
 cp "$HOME/.m2/repository/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar" \
    runtime-libs/sponge-mixin-0.15.5.jar
 for a in asm asm-tree asm-commons asm-util asm-analysis; do
-  mvn -q dependency:get -Dartifact=org.ow2.asm:$a:9.6
+  ./mvnw -q dependency:get -Dartifact=org.ow2.asm:$a:9.6
   cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
 done
 ```
@@ -97,7 +108,12 @@ done
 
 发布守卫 `scripts/verify-release.py` 会检查所有文件/apk/jar：拒绝游戏目录、`aoc/**`/`com/badlogic/**` 游戏类、图片/音频/字体等游戏资产、未授权的 `.apk`/`.dex`；只允许白名单内的第三方运行库（`org/spongepowered/**`、`org/objectweb/asm/**`），并校验 `sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`。全量打包还要求存在 `docs/MOBILE.md` 与 `sheep-mobile-patcher.jar`；`--pc-only` 模式跳过这两项。发布包不得包含 `examples/`；`docs/*.md` 会被全部复制进发布包，因此文档内链按仓库相对路径编写。
 
-主要产物：
+`scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `dist/` 生成：
+
+- 全量模式：`sheep-loader-android-0.9.3.zip` + `.sha256` 与 `sheep-loader-android-0.9.3-src.zip` + `.sha256`
+- `--pc-only` 模式：`sheep-loader-0.9.3-pc-only.zip` + `.sha256` 与 `sheep-loader-0.9.3-pc-only-src.zip` + `.sha256`
+
+主要目录：
 
 ```text
 dist/sheep-loader-0.9.3/
@@ -106,3 +122,7 @@ dist/sheep-loader-0.9.3/
 ├─ payload/{loader,api,lib,adapters}/...
 └─ docs/*.md
 ```
+
+## 4. CI
+
+GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test` 与站点 `--check`，确保干净源码目录可构建且生成内容不漂移。

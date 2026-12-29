@@ -80,6 +80,7 @@ class MobileRuntimeTest {
         MobileHooks.setPlatform(null);
         TestCodeMod.EVENTS.clear();
         TestCodeMod.resetEmbedded();
+        sheep.crypto.runtime.CryptoProvider.lastRequest = null;
         Gdx.files = null;
     }
 
@@ -310,6 +311,64 @@ class MobileRuntimeTest {
         assertTrue(r.errors.get("perm.noembed").contains("requires embeddedCode.dex"), r.errors.toString());
         assertTrue(r.errors.get("perm.bad").contains("invalid Android permission"), r.errors.toString());
         assertTrue(r.errors.get("perm.absent").contains("not found in mod package"), r.errors.toString());
+        log.close();
+    }
+
+    @Test
+    void bootsEncryptedModThroughDecryptorProviderAndVirtualOverlay() throws Exception {
+        Path root = tmp.resolve("assets");
+        write(root.resolve("game/Base.txt"), "base");
+        Path modDir = tmp.resolve("sheep-encrypted");
+        Files.createDirectories(modDir);
+        Path decryptor = modDir.resolve("sheep-crypto-android.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(decryptor.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"sheep.crypto\",\"name\":\"Crypto\",\"version\":\"0.1.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+            put(z, "classes.dex", "dex-placeholder");
+        }
+        Path encrypted = modDir.resolve("encrypted-demo.jar");
+        try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(encrypted.toFile()))) {
+            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.encrypted\",\"name\":\"Encrypted\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"dependencies\":{\"sheep.crypto\":\">=0.1.0\"},\"encryptedArchive\":{\"archive\":\"sheep.cipher/payload.zip\",\"format\":\"sheep-crypt-v1\",\"keyId\":\"key-1\",\"serverUrl\":\"http://127.0.0.1:8099\",\"clientToken\":\"client-token\",\"expectedServerToken\":\"server-token\"}}");
+            put(z, "sheep.cipher/payload.zip", "encrypted-archive-bytes");
+        }
+        FakeFiles files = new FakeFiles(root.toFile());
+        Gdx.files = files;
+        FakePlatform platform = new FakePlatform(modDir.toFile(), true);
+        MobileHooks.setPlatform(platform);
+
+        MobileHooks.onGameCreate();
+        SheepMobileRuntime rt = SheepMobileRuntime.get();
+        assertNotNull(rt);
+        assertFalse(rt.isDisabled());
+        assertEquals("demo.encrypted", TestCodeMod.modId);
+        assertNotNull(sheep.crypto.runtime.CryptoProvider.lastRequest);
+        assertEquals("demo.encrypted", sheep.crypto.runtime.CryptoProvider.lastRequest.modId);
+        assertEquals("sheep-crypt-v1", sheep.crypto.runtime.CryptoProvider.lastRequest.format);
+        assertArrayEquals("encrypted-archive-bytes".getBytes(StandardCharsets.UTF_8),
+                sheep.crypto.runtime.CryptoProvider.lastRequest.archiveBytes);
+        assertEquals("encrypted-overlay-resource", Gdx.files.internal("game/Encrypted.txt").readString("UTF-8"));
+        assertEquals("decrypted-extra-resource", TestCodeMod.extraResource);
+        String log = new String(Files.readAllBytes(modDir.resolve(".sheep/logs/latest.log")), StandardCharsets.UTF_8);
+        assertTrue(log.contains("Decrypted encrypted archive for mod demo.encrypted"), log);
+        assertTrue(log.contains("Loaded content decryptor"), log);
+        MobileHooks.onDispose();
+    }
+
+    @Test
+    void resolverEnforcesConflictsIncludingBuiltinSheepApiOnAndroid() throws Exception {
+        Path modDir = tmp.resolve("resolve-conflicts");
+        write(modDir.resolve("api-conflict/mod.json"),
+                "{\"schema\":2,\"id\":\"conflict.api\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{},\"conflicts\":[\"sheep.api\"]}");
+        write(modDir.resolve("other/mod.json"),
+                "{\"schema\":2,\"id\":\"mod.other\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+        write(modDir.resolve("peer-conflict/mod.json"),
+                "{\"schema\":2,\"id\":\"conflict.peer\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{},\"conflicts\":{\"mod.other\":\">=1.0.0\"}}");
+        Adapter adapter = Adapter.fromJson("{\"adapterId\":\"aoh3-android-1.035\",\"gameVersion\":\"aoh3\",\"exeSha256\":\"android\",\"classHashes\":{\"x\":\"1\"},\"hooks\":[]}");
+        SheepLog log = new SheepLog(tmp.resolve("logs-conflicts"), "test", false);
+        ModResolution r = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
+        assertEquals(1, r.ordered.size(), r.ordered.toString());
+        assertEquals("mod.other", r.ordered.get(0).id);
+        assertTrue(r.errors.get("conflict.api").contains("conflicts with 'sheep.api'"), r.errors.toString());
+        assertTrue(r.errors.get("conflict.peer").contains("conflicts with 'mod.other'"), r.errors.toString());
         log.close();
     }
 

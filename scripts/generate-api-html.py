@@ -6,17 +6,34 @@ Reads existing repository sources/adapters so the generated reference stays in
 sync with the current API version and hook list.
 """
 import argparse
-import datetime
 import hashlib
 import html
 import json
 import re
-import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ADAPTER = ROOT / "adapters" / "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d.json"
-API_VERSION = "0.9.3"
+
+
+def read_api_version():
+    """Single source of truth: sheep-core Adapter constants (fall back to root pom version)."""
+    adapter_file = ROOT / "sheep-core" / "src" / "main" / "java" / "sheep" / "loader" / "adapter" / "Adapter.java"
+    text = adapter_file.read_text(encoding="utf-8")
+    for name in ("API_VERSION", "LOADER_VERSION"):
+        match = re.search(r'\b' + name + r'\s*=\s*"([^"]+)"', text)
+        if match:
+            return match.group(1)
+    pom = (ROOT / "pom.xml").read_text(encoding="utf-8")
+    match = re.search(r"<version>([^<]+)</version>", pom)
+    if match:
+        return match.group(1)
+    raise SystemExit(f"unable to determine API version from {adapter_file} or pom.xml")
+
+
+API_VERSION = read_api_version()
 
 FEATURE_MATRIX = [
     ("数据 Mod / JSON 补丁 / 语言覆盖", "ok", "ok", "共享 sheep-core overlay 与语言合并管线"),
@@ -107,13 +124,6 @@ def load_builds():
             "loaderApi": data.get("loaderApi", API_VERSION),
         })
     return builds
-
-
-def git_commit():
-    try:
-        return subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True).strip()
-    except Exception:
-        return "unknown"
 
 
 def load_event_types():
@@ -856,11 +866,8 @@ public abstract class ExampleLifecycleMixin {
                       "可选反射目标（ScreenIds / GameContractTest）及 Android 端固定 33 个 Hook 包装点。")
     else:
         build_note = f"共扫描到 {len(builds)} 个适配器，{distinct_hook_sigs} 种不同的 Hook 定义签名；请按构建查看差异。"
-    source_commit = data["meta"].get("sourceCommit", "unknown")
-
     # ---------------- Template ----------------
     data_json = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("</", "<\\/")
-    generated = data["meta"]["generatedAt"]
     template = r'''<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1010,8 +1017,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   <div class="side-box">
     <b>Sheep Mod Loader __VERSION__</b><br>
     共享基线：PC + Android<br>
-    源码提交：<code>__SOURCE_COMMIT__</code><br>
-    生成时间：__GENERATED__
+    生成方式：由 <code>scripts/generate-api-html.py</code> 从当前源码可复现生成
   </div>
 </aside>
 <main class="main">
@@ -1172,7 +1178,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
     <p class="section-desc">当前 Steam 2026-12-19 构建适配器（<code>__ADAPTER_SHA__</code>）：<b>__HOOK_COUNT__ 条 Hook / __CLASS_COUNT__ 个目标类</b>。三个支持构建（2024-10-21、2024-10-25、Steam game.jar）均通过离线 ASM 变换校验；hook id 与回调由 <code>SheepHooks</code> 处理。</p>
     <div class="note">Hook id 用于 <code>SheepApi.hooks()</code> 与 <code>HookTransformer</code>；<code>at</code> 为注入点（ENTRY/RETURN），<code>required</code> 为安装器拒绝条件（必需 Hook 缺失则拒绝安装/修改 APK）。</div>
     <h3 class="subhead">构建与校验信息</h3>
-    <div class="note">__BUILD_NOTE__ 当前文档基于源码提交 <code>__SOURCE_COMMIT__</code> 生成；适配器文件 SHA-256 可在对应 <code>adapters/&lt;sha&gt;.json</code> 中复核。</div>
+    <div class="note">__BUILD_NOTE__ 当前文档由当前源码可复现生成；适配器文件 SHA-256 可在对应 <code>adapters/&lt;sha&gt;.json</code> 中复核。</div>
     __BUILD_TABLE__
     <h3 class="subhead">核心 Hook 目标（Steam 2026-12-19 构建）</h3>
     __HOOKS_TABLE__
@@ -1221,7 +1227,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   </section>
 
   <footer class="footer">
-    <span>Sheep Mod Loader __VERSION__ · API 函数表 · 生成于 __GENERATED__</span>
+    <span>Sheep Mod Loader __VERSION__ · API 函数表 · 离线参考</span>
     <span>源码文档同步：docs/API.md · docs/RULES.md · docs/SCRIPTING.md · docs/MOBILE.md</span>
   </footer>
 </main>
@@ -1320,7 +1326,6 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
 '''
     replacements = {
         "__VERSION__": API_VERSION,
-        "__GENERATED__": generated,
         "__ADAPTER_ID__": data["hooksMeta"]["adapterId"],
         "__ADAPTER_SHA__": data["hooksMeta"]["exeSha256"][:12] + "…",
         "__HOOK_COUNT__": str(data["hooksMeta"]["hookCount"]),
@@ -1346,7 +1351,6 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         "__FEATURE_MATRIX_TABLE__": feature_matrix_table,
         "__BUILD_TABLE__": builds_table,
         "__BUILD_NOTE__": esc(build_note),
-        "__SOURCE_COMMIT__": esc(source_commit[:12]),
         "__CLASSIFICATION_TABLE__": classification_table,
         "__JAVA_SNIPPET__": esc(java_snippet),
         "__RULE_SNIPPET__": esc(rule_snippet),
@@ -1360,11 +1364,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
     return template
 
 
-def main():
-    ap = argparse.ArgumentParser()
-    ap.add_argument("--out", default=str(ROOT / "site" / "sheep-api"))
-    args = ap.parse_args()
-    out_dir = Path(args.out)
+def generate(out_dir):
     out_dir.mkdir(parents=True, exist_ok=True)
 
     hooks_meta = load_hooks()
@@ -1375,10 +1375,8 @@ def main():
         "meta": {
             "name": "Sheep API Function Reference",
             "version": API_VERSION,
-            "generatedAt": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
             "platforms": ["PC", "Android"],
             "source": "sheep-loader site generator",
-            "sourceCommit": git_commit(),
         },
         "builds": load_builds(),
         "featureMatrix": [
@@ -1422,9 +1420,39 @@ def main():
     html_text = build_html(data)
     (out_dir / "index.html").write_text(html_text, encoding="utf-8")
     (out_dir / "api-contract.json").write_text(json.dumps(data, ensure_ascii=False, indent=2), encoding="utf-8")
+    return html_text
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--out", default=str(ROOT / "site" / "sheep-api"))
+    ap.add_argument("--check", action="store_true", help="verify committed site matches generator output without writing")
+    args = ap.parse_args()
+    out_dir = Path(args.out)
+    if args.check:
+        with tempfile.TemporaryDirectory(prefix="sheep-api-site-") as tmp:
+            tmp_out = Path(tmp)
+            html_text = generate(tmp_out)
+            mismatches = []
+            for name in ("index.html", "api-contract.json"):
+                expected = out_dir / name
+                actual = tmp_out / name
+                if not expected.is_file():
+                    mismatches.append(f"missing {expected}")
+                elif expected.read_bytes() != actual.read_bytes():
+                    mismatches.append(f"out of date: {expected}")
+            if mismatches:
+                for item in mismatches:
+                    print(f"[site-check] {item}", file=sys.stderr)
+                print("[site-check] Run `python3 scripts/generate-api-html.py` and commit the regenerated site.", file=sys.stderr)
+                return 1
+            print(f"[site-check] OK: {out_dir / 'index.html'} ({len(html_text.encode('utf-8'))} bytes) matches committed output")
+            return 0
+    html_text = generate(out_dir)
     print(f"Wrote {out_dir / 'index.html'} ({len(html_text.encode('utf-8'))} bytes)")
     print(f"Wrote {out_dir / 'api-contract.json'}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

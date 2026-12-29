@@ -6,15 +6,17 @@
 
 ```bash
 cd sheep-loader-android
-mvn test
+./mvnw -B clean test
 bash scripts/package.sh
 python3 scripts/verify-release.py dist/sheep-loader-<version>
+python3 scripts/generate-api-html.py --check
 ```
 
 通过标准：
-- Maven 全部测试通过（含 `GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`、`EasterEgg8218Test`、`UpdateCheckerTest`，以及手机端 `MobileRuntimeTest` / patcher 离线测试；`ApkPatcherIntegrationTest` 需提供 `-Dsheep.test.apk=<path>` 才执行，否则跳过）。
-- `bash scripts/package.sh` 全量模式生成运行时 DEX、组装 `dist/sheep-loader-<version>/` 并自动运行 `verify-release.py`；只有指定 `--pc-only` 时才跳过手机端产物。
+- Maven 干净构建与全部测试通过（含 `sheep-core` 模块测试、`GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`、`EasterEgg8218Test`、`UpdateCheckerTest`、安装/回滚/卸载与签名/校验测试，以及手机端 `MobileRuntimeTest` / patcher 离线测试；`GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` 在提供 `SHEEP_TEST_GAME_FIXTURES` 或 `-Dsheep.test.game.fixtures` 时执行，否则 skipped；`ApkPatcherIntegrationTest` 需提供 `-Dsheep.test.apk=<path>` 才执行，否则跳过）。
+- `bash scripts/package.sh` 全量模式生成运行时 DEX、组装 `dist/sheep-loader-<version>/`、自动运行 `verify-release.py` 并生成 `sheep-loader-android-<version>.zip` + `.sha256`、`sheep-loader-android-<version>-src.zip` + `.sha256`；只有指定 `--pc-only` 时才跳过手机端产物。
 - `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`。
+- `python3 scripts/generate-api-html.py --check` 输出 `[site-check] OK`。
 - 对真实 APK 的 patcher 集成测试（`-Dsheep.test.apk=...`）与真机验收由测试者手动执行并记录。
 
 ## 1. 环境矩阵
