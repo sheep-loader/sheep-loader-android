@@ -90,7 +90,7 @@ class MobileRuntimeTest {
         write(root.resolve("game/Test.json"), "{A: 1}");
         Path modDir = tmp.resolve("sheep-mod");
         Path mod = modDir.resolve("demo.data");
-        write(mod.resolve("mod.json"), "{\"schema\":2,\"id\":\"demo.data\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"]}");
+        write(mod.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"demo.data\",\"name\":\"Demo\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"}}");
         write(mod.resolve("game/Test.json"), "{A: 2}");
         FakeFiles files = new FakeFiles(root.toFile());
         Gdx.files = files;
@@ -119,7 +119,7 @@ class MobileRuntimeTest {
         write(root.resolve("game/GV_Peace.json"), "{PEACE_TAKE_PROVINCES_FROM_ALLIES: false}");
         Path modDir = tmp.resolve("sheep-mod");
         Path data = modDir.resolve("demo.data");
-        write(data.resolve("mod.json"), "{\"schema\":2,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"dependencies\":{\"sheep.api\":\"^0.9.0\"},\"rules\":[\"rules/main.json\"],\"entrypoints\":{}}");
+        write(data.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\",\"sheep.api\":\"^0.9.0\"},\"entrypoints\":{},\"custom\":{\"sheep\":{\"rules\":[\"rules/main.json\"]}}}");
         write(data.resolve("game/Base.txt"), "overlay");
         write(data.resolve("rules/main.json"),
                 "{\"rules\":[{\"id\":\"log-turn\",\"on\":\"turnStart\",\"when\":{\"days\":5},\"do\":[{\"action\":\"log\",\"message\":\"rule-hit-{event.days}\"}]}]}");
@@ -128,13 +128,13 @@ class MobileRuntimeTest {
         Path codeJar = modDir.resolve("demo-code.jar");
         Files.createDirectories(modDir);
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(codeJar.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.code\",\"name\":\"Demo Code\",\"version\":\"1.2.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"dependencies\":{\"demo.data\":\"^1.0.0\"},\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"demo.code\",\"name\":\"Demo Code\",\"version\":\"1.2.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\",\"demo.data\":\"^1.0.0\"},\"entrypoints\":{\"main\":[\"sheep.mobile.TestCodeMod\"]}}");
             put(z, "classes.dex", "dex-placeholder");
         }
         // A JVM-only jar must be rejected with a pack-mod hint.
         Path jvmJar = modDir.resolve("jvm-only.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jvmJar.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"bad.jvm\",\"version\":\"1.0.0\",\"game\":[\"*\"],\"entrypoints\":{\"main\":\"x.Y\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"bad.jvm\",\"version\":\"1.0.0\",\"environment\":\"*\",\"depends\":{\"sheeploader\":\">=0.9.0, <2.0.0\"},\"entrypoints\":{\"main\":[\"x.Y\"]}}");
             put(z, "x/Y.class", "junk");
         }
         FakeFiles files = new FakeFiles(root.toFile());
@@ -208,7 +208,7 @@ class MobileRuntimeTest {
         Files.createDirectories(modDir);
         Path jar = modDir.resolve("embedded-code.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.embedded\",\"name\":\"Embedded\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"demo.embedded\",\"name\":\"Embedded\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{\"main\":[\"sheep.mobile.TestCodeMod\"]},\"custom\":{\"sheep\":{\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}}}");
             put(z, "classes.dex", "dex-placeholder");
             z.putNextEntry(new ZipEntry("lib/helper.dex"));
             z.write("dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
@@ -216,7 +216,7 @@ class MobileRuntimeTest {
         }
         Path jarOnly = modDir.resolve("jar-only.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jarOnly.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"bad.embedded.jar\",\"name\":\"JarOnly\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"jar\":\"lib/tool.jar\",\"entry\":\"x.Y\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"bad.embedded.jar\",\"name\":\"JarOnly\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"custom\":{\"sheep\":{\"embeddedCode\":{\"jar\":\"lib/tool.jar\",\"entry\":\"x.Y\"}}}}");
             put(z, "classes.dex", "dex-placeholder");
             put(z, "lib/tool.jar", "PK-placeholder");
         }
@@ -248,7 +248,7 @@ class MobileRuntimeTest {
         Files.createDirectories(modDir);
         Path jar = modDir.resolve("perms-code.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.perms\",\"name\":\"Perms\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"demo.perms\",\"name\":\"Perms\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{\"main\":[\"sheep.mobile.TestCodeMod\"]},\"custom\":{\"sheep\":{\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"sheep.mobile.EmbeddedTestEntry\",\"method\":\"main\"}}}}");
             put(z, "android-permissions.json", "{\"permissions\":[\"android.permission.INTERNET\",\"android.permission.ACCESS_NETWORK_STATE\",\"android.permission.CAMERA\",\"android.permission.RECORD_AUDIO\"]}");
             put(z, "classes.dex", "dex-placeholder");
             z.putNextEntry(new ZipEntry("lib/helper.dex"));
@@ -287,18 +287,18 @@ class MobileRuntimeTest {
     void resolverValidatesAndroidPermissionsDeclarations() throws Exception {
         Path modDir = tmp.resolve("resolve-perms");
         Path noEmbedded = modDir.resolve("no-embed");
-        write(noEmbedded.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.noembed\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+        write(noEmbedded.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"perm.noembed\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{}}");
         write(noEmbedded.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
         Path badPerm = modDir.resolve("bad-perm");
-        write(badPerm.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.bad\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(badPerm.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"perm.bad\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"custom\":{\"sheep\":{\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}}}");
         write(badPerm.resolve("android-permissions.json"), "{\"permissions\":[\"internet\"]}");
         Files.createDirectories(badPerm.resolve("lib"));
         Files.write(badPerm.resolve("lib/helper.dex"), "dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
         Path absentDex = modDir.resolve("absent-dex");
-        write(absentDex.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.absent\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(absentDex.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"perm.absent\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"custom\":{\"sheep\":{\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}}}");
         write(absentDex.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
         Path good = modDir.resolve("good");
-        write(good.resolve("mod.json"), "{\"schema\":2,\"id\":\"perm.good\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}");
+        write(good.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"perm.good\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"custom\":{\"sheep\":{\"embeddedCode\":{\"dex\":\"lib/helper.dex\",\"entry\":\"x.Y\"}}}}");
         write(good.resolve("android-permissions.json"), "{\"permissions\":[\"android.permission.INTERNET\"]}");
         Files.createDirectories(good.resolve("lib"));
         Files.write(good.resolve("lib/helper.dex"), "dex\n035\0fake".getBytes(StandardCharsets.ISO_8859_1));
@@ -322,12 +322,12 @@ class MobileRuntimeTest {
         Files.createDirectories(modDir);
         Path decryptor = modDir.resolve("sheep-crypto-android.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(decryptor.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"sheep.crypto\",\"name\":\"Crypto\",\"version\":\"0.1.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"sheep.crypto\",\"name\":\"Crypto\",\"version\":\"0.1.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{}}");
             put(z, "classes.dex", "dex-placeholder");
         }
         Path encrypted = modDir.resolve("encrypted-demo.jar");
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(encrypted.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"demo.encrypted\",\"name\":\"Encrypted\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{\"main\":\"sheep.mobile.TestCodeMod\"},\"dependencies\":{\"sheep.crypto\":\">=0.1.0\"},\"encryptedArchive\":{\"archive\":\"sheep.cipher/payload.zip\",\"format\":\"sheep-crypt-v1\",\"keyId\":\"key-1\",\"serverUrl\":\"http://127.0.0.1:8099\",\"clientToken\":\"client-token\",\"expectedServerToken\":\"server-token\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"demo.encrypted\",\"name\":\"Encrypted\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\",\"sheep.crypto\":\">=0.1.0\"},\"entrypoints\":{\"main\":[\"sheep.mobile.TestCodeMod\"]},\"custom\":{\"sheep\":{\"encryptedArchive\":{\"archive\":\"sheep.cipher/payload.zip\",\"format\":\"sheep-crypt-v1\",\"keyId\":\"key-1\",\"serverUrl\":\"http://127.0.0.1:8099\",\"clientToken\":\"client-token\",\"expectedServerToken\":\"server-token\"}}}}");
             put(z, "sheep.cipher/payload.zip", "encrypted-archive-bytes");
         }
         FakeFiles files = new FakeFiles(root.toFile());
@@ -357,11 +357,11 @@ class MobileRuntimeTest {
     void resolverEnforcesConflictsIncludingBuiltinSheepApiOnAndroid() throws Exception {
         Path modDir = tmp.resolve("resolve-conflicts");
         write(modDir.resolve("api-conflict/mod.json"),
-                "{\"schema\":2,\"id\":\"conflict.api\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{},\"conflicts\":[\"sheep.api\"]}");
+                "{\"schemaVersion\":3,\"id\":\"conflict.api\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"conflicts\":{\"sheep.api\":\"*\"},\"entrypoints\":{}}");
         write(modDir.resolve("other/mod.json"),
-                "{\"schema\":2,\"id\":\"mod.other\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{}}");
+                "{\"schemaVersion\":3,\"id\":\"mod.other\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{}}");
         write(modDir.resolve("peer-conflict/mod.json"),
-                "{\"schema\":2,\"id\":\"conflict.peer\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"aoh3-android-*\"],\"entrypoints\":{},\"conflicts\":{\"mod.other\":\">=1.0.0\"}}");
+                "{\"schemaVersion\":3,\"id\":\"conflict.peer\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\"},\"conflicts\":{\"mod.other\":\">=1.0.0\"},\"entrypoints\":{}}");
         Adapter adapter = Adapter.fromJson("{\"adapterId\":\"aoh3-android-1.035\",\"gameVersion\":\"aoh3\",\"exeSha256\":\"android\",\"classHashes\":{\"x\":\"1\"},\"hooks\":[]}");
         SheepLog log = new SheepLog(tmp.resolve("logs-conflicts"), "test", false);
         ModResolution r = ModResolver.resolveAndroid(modDir, adapter, ModConfig.defaults(), log);
@@ -378,7 +378,7 @@ class MobileRuntimeTest {
         Path jar = modDir.resolve("mixin.jar");
         Files.createDirectories(modDir);
         try (ZipOutputStream z = new ZipOutputStream(new FileOutputStream(jar.toFile()))) {
-            put(z, "mod.json", "{\"schema\":2,\"id\":\"mix.mod\",\"version\":\"1.0.0\",\"loaderApi\":\"*\",\"game\":[\"*\"],\"mixins\":\"mix.json\",\"entrypoints\":{\"main\":\"a.B\"}}");
+            put(z, "mod.json", "{\"schemaVersion\":3,\"id\":\"mix.mod\",\"version\":\"1.0.0\",\"environment\":\"*\",\"depends\":{\"sheeploader\":\"*\"},\"entrypoints\":{\"main\":[\"a.B\"]},\"mixins\":[{\"config\":\"mix.json\",\"environment\":\"*\"}]}");
             put(z, "classes.dex", "dex");
             put(z, "mix.json", "{}");
         }

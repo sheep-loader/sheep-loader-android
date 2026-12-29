@@ -74,10 +74,10 @@ public final class MobileLoaderContext implements LoaderContext, SheepLogger {
         if (relativePath == null) {
             throw new IllegalArgumentException("resource path is required");
         }
-        String normalized = relativePath.replace('\\', '/');
-        while (normalized.startsWith("/")) {
-            normalized = normalized.substring(1);
+        if (relativePath.startsWith("/") || relativePath.startsWith("\\")) {
+            throw new IllegalArgumentException("resource path must be relative: " + relativePath);
         }
+        String normalized = relativePath.replace('\\', '/');
         if (normalized.isEmpty()) {
             return null;
         }

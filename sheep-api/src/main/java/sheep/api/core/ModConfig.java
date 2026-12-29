@@ -20,7 +20,20 @@ public final class ModConfig {
     }
 
     public static ModConfig load(Path configDir, String fileName) {
-        return load(configDir.resolve(fileName));
+        if (fileName == null || fileName.trim().isEmpty()) {
+            throw new IllegalArgumentException("config fileName is required");
+        }
+        String name = fileName.trim();
+        if (name.startsWith("/") || name.startsWith("\\") || name.contains("/") || name.contains("\\")
+                || name.contains("..") || name.indexOf('\0') >= 0 || name.indexOf(':') >= 0) {
+            throw new IllegalArgumentException("invalid config fileName: " + fileName);
+        }
+        Path dir = configDir.toAbsolutePath().normalize();
+        Path file = dir.resolve(name).normalize();
+        if (!dir.equals(file.getParent())) {
+            throw new IllegalArgumentException("invalid config fileName: " + fileName);
+        }
+        return load(file);
     }
 
     public static ModConfig load(Path file) {

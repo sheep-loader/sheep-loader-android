@@ -1,9 +1,9 @@
-# Sheep 脚本 Mod（JavaScript，0.9.4）
+# Sheep 脚本 Mod（JavaScript，0.9.5）
 
-不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 中用 `scripts` 声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
+不想写 Java 也可以做代码 mod：脚本 mod 是普通的数据 mod（文件夹或 `.jar`），在 `mod.json` 的 `custom.sheep.scripts` 中声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
 
 > 安全模型：默认脚本与 Java mod 一样是受信任代码（Nashorn 可完全访问 Java 类）。请只安装可信来源的脚本 mod。
-> 对公共/不可信脚本可在 `mod.json` 中设置 `"scriptSandbox": true`：加载器会启用 Nashorn ClassFilter，只允许 `java.lang.String/StringBuilder/Math/Integer/Long/Double/Float/Boolean` 与 `java.util` 基础集合类型通过 `Java.type` 访问，`Sheep` 门面绑定仍可用。沙箱不是强安全边界，仅用于降低误用风险。
+> 对公共/不可信脚本可在 `mod.json` 的 `custom.sheep` 中设置 `"scriptSandbox": true`：加载器会启用 Nashorn ClassFilter，只允许 `java.lang.String/StringBuilder/Math/Integer/Long/Double/Float/Boolean` 与 `java.util` 基础集合类型通过 `Java.type` 访问，`Sheep` 门面绑定仍可用。沙箱不是强安全边界，仅用于降低误用风险。
 
 ## 1. 目录与 mod.json
 
@@ -18,18 +18,24 @@ my-script-mod/
 
 ```json
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "example.my_script",
   "name": "My Script Mod",
   "version": "1.0.0",
-  "loaderApi": ">=0.9.0, <2.0.0",
-  "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
-  "scripts": ["scripts/main.js"]
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.0, <2.0.0",
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "custom": {
+    "sheep": {
+      "scripts": ["scripts/main.js"]
+    }
+  }
 }
 ```
 
-- `scripts` 可以是字符串数组或单个字符串（也兼容 `"script"`）；路径相对 mod 根目录，不能包含 `..` 或绝对路径。
+- `custom.sheep.scripts` 可以是字符串数组或单个字符串；路径相对 mod 根目录，不能包含 `..` 或绝对路径（旧 schema 2 顶层 `scripts`/`script`/`scriptSandbox` 不再支持）。
 - `scripts/` 目录只用于脚本运行时，**不会成为游戏覆盖层目标**（与 `lib/`、`patches/`、`lang/` 相同）。
 - 脚本按 mod 加载顺序依次执行，每个脚本使用独立 `ScriptEngine` 与独立 `Sheep` 门面。
 - 脚本在 `sheep.api` 初始化时加载（**早于** `LoaderReadyEvent`），可监听 `loaderReady` / `gameReady` / 所有类型化事件。
@@ -40,7 +46,7 @@ my-script-mod/
 
 - 游戏自带 JRE 8 使用 Nashorn，**建议按 ES5 风格书写**（`var`、`function`，避免依赖 Node/新版 V8 的语法或 API）；用 Node 做的 mock 测试不能替代 Nashorn 实测。
 - Nashorn 中 JS 内置全局对象（如 `Boolean`、`String`、`Object`、`Number`）会遮蔽同名 Java 类；需要 Java 静态字段/方法时请显式写 `Java.type('java.lang.Boolean').TRUE`、`java.lang.Boolean.TRUE` 之类，或直接用 JS 的 `true` / `false`。
-- 默认脚本可完全访问 Java 类；对不可信脚本请设置 `"scriptSandbox": true`（使用 Nashorn ClassFilter 白名单），但它不是强安全边界。
+- 默认脚本可完全访问 Java 类；对不可信脚本请在 `custom.sheep` 设置 `"scriptSandbox": true`（使用 Nashorn ClassFilter 白名单），但它不是强安全边界。
 
 ## 2. 内置 `Sheep` 门面
 
@@ -125,4 +131,4 @@ Sheep.on("aiDecision", function (e) {
 | 失败计数/最后错误 | 自动记录 | `ScriptFacade.errorCount()/lastError()`；`ScriptRuntime.diagnosticsSummary()` 汇总 `loaded/active/loadFailures/runtimeErrors/lastLoadError/lastRuntimeError`，并显示在 `SelfTest` 的 scripts 检查项中 |
 
 - 脚本加载失败（文件不存在、无 Nashorn 引擎、eval 失败）会记录到 `loadFailureCount` / `lastLoadError`，并保持单脚本隔离；其他脚本与普通 mod 不受影响。
-- **安全边界说明**：`"scriptSandbox": true` 只是 Nashorn `ClassFilter` 白名单，用于降低误用风险，不是强安全边界；脚本运行在游戏同一 JVM 内，不提供 CPU 时间/堆内存硬隔离，也没有无限循环强制终止。请只运行可信来源或经 `sign-mod`/`verify-mod` 校验的脚本；真正不可信脚本需要独立进程/权限隔离，当前不在支持范围。
+- **安全边界说明**：`custom.sheep.scriptSandbox: true` 只是 Nashorn `ClassFilter` 白名单，用于降低误用风险，不是强安全边界；脚本运行在游戏同一 JVM 内，不提供 CPU 时间/堆内存硬隔离，也没有无限循环强制终止。请只运行可信来源或经 `sign-mod`/`verify-mod` 校验的脚本；真正不可信脚本需要独立进程/权限隔离，当前不在支持范围。

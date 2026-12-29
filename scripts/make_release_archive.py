@@ -2,10 +2,10 @@
 """Create release zip + .sha256 + source zip + .sha256 from a packaged directory.
 
 Usage:
-  python3 scripts/make_release_archive.py --release-dir release --folder sheep-loader-0.9.4 \
-      --binary sheep-loader-0.9.4-windows-linux.zip --source sheep-loader-0.9.4-src.zip
+  python3 scripts/make_release_archive.py --release-dir release --folder sheep-loader-0.9.5 \
+      --binary sheep-loader-0.9.5-windows-linux.zip --source sheep-loader-0.9.5-src.zip
 
-The binary archive contains the packaged folder (e.g. sheep-loader-0.9.4/...).
+The binary archive contains the packaged folder (e.g. sheep-loader-0.9.5/...).
 The source archive contains tracked and non-ignored untracked working-tree files,
 excluding build artifacts covered by .gitignore. No external zip binary is required.
 """

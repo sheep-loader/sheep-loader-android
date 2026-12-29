@@ -33,7 +33,7 @@ class EncryptedArchiveTest {
 
     private static Adapter adapter() {
         return Adapter.fromJson("{adapterId:'test-adapter', gameVersion:'test-game', exeSha256:'deadbeef', "
-                + "loaderApi:'0.9.3', classHashes:{'a/b/C':'abc'}, hooks:[]}");
+                + "loaderApi:'0.9.5', classHashes:{'a/b/C':'abc'}, hooks:[]}");
     }
 
     private static void write(Path file, String text) throws IOException {
@@ -44,7 +44,7 @@ class EncryptedArchiveTest {
     private Path modHome(String name) throws IOException {
         Path home = tmp.resolve(name).resolve("sheep-mod");
         write(home.resolve("sheep.crypto/mod.json"),
-                "{id:'sheep.crypto', version:'0.1.0', game:['*']}");
+                "{schemaVersion:3,id:'sheep.crypto', version:'0.1.0', environment:'*'}");
         return home;
     }
 
@@ -53,12 +53,12 @@ class EncryptedArchiveTest {
         Files.createDirectories(jar.getParent());
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
             zip.putNextEntry(new ZipEntry("mod.json"));
-            String json = "{id:'" + id + "', version:'1.0.0', game:['*'],"
-                    + "entrypoints:{main:'com.example.Main'},"
-                    + "dependencies:{'sheep.crypto':'>=0.1.0'},"
-                    + "encryptedArchive:{archive:'sheep.cipher/payload.zip', format:'sheep-crypt-v1', "
+            String json = "{schemaVersion:3,id:'" + id + "', version:'1.0.0', environment:'*',"
+                    + "entrypoints:{main:['com.example.Main']},"
+                    + "depends:{'sheep.crypto':'>=0.1.0'},"
+                    + "custom:{sheep:{encryptedArchive:{archive:'sheep.cipher/payload.zip', format:'sheep-crypt-v1', "
                     + "keyId:'key-1', serverUrl:'http://127.0.0.1:8099', "
-                    + "clientToken:'client-token', expectedServerToken:'server-token'}"
+                    + "clientToken:'client-token', expectedServerToken:'server-token'}}}"
                     + (extraJson == null || extraJson.isEmpty() ? "" : "," + extraJson)
                     + "}";
             zip.write(json.getBytes(StandardCharsets.UTF_8));
@@ -186,7 +186,7 @@ class EncryptedArchiveTest {
         log2.close();
 
         Path mixinHome = modHome("mixin");
-        outerJar(mixinHome, "encrypted-mixin.jar", "mod.encmixin", "mixins:['x.mixins.json']");
+        outerJar(mixinHome, "encrypted-mixin.jar", "mod.encmixin", "mixins:[{config:'x.mixins.json'}]");
         SheepLog log3 = new SheepLog(tmp.resolve("logs-mixin"), "test", false);
         final boolean[] called = {false};
         EncryptedArchiveHandler shouldNotRun = new EncryptedArchiveHandler() {

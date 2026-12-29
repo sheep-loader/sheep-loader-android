@@ -34,6 +34,8 @@ import java.util.zip.ZipFile;
 public final class ScriptRuntime {
     private static final List<String> LOADED = Collections.synchronizedList(new ArrayList<String>());
     private static final List<ScriptFacade> ACTIVE = new ArrayList<ScriptFacade>();
+    private static int disabledRuntimeErrors = 0;
+    private static String lastDisabledRuntimeError = "";
     private static volatile int loadFailureCount;
     private static volatile String lastLoadError = "";
 
@@ -69,8 +71,8 @@ public final class ScriptRuntime {
         synchronized (ACTIVE) {
             copy = new ArrayList<ScriptFacade>(ACTIVE);
         }
-        int activeErrors = 0;
-        String activeLastError = "";
+        int activeErrors = disabledRuntimeErrors;
+        String activeLastError = lastDisabledRuntimeError;
         for (ScriptFacade f : copy) {
             int n = f.errorCount();
             if (n > 0) {
@@ -129,15 +131,34 @@ public final class ScriptRuntime {
         loadAll(context);
     }
 
+    static void onFacadeDisabled(ScriptFacade facade) {
+        if (facade == null) {
+            return;
+        }
+        disabledRuntimeErrors += facade.errorCount();
+        String last = facade.lastError();
+        if (last != null && !last.isEmpty()) {
+            lastDisabledRuntimeError = last;
+        }
+        synchronized (ACTIVE) {
+            ACTIVE.remove(facade);
+        }
+        synchronized (LOADED) {
+            LOADED.remove(facade.fullId());
+        }
+    }
+
     public static synchronized void disposeAll() {
         List<ScriptFacade> copy = new ArrayList<ScriptFacade>(ACTIVE);
         ACTIVE.clear();
         LOADED.clear();
-        loadFailureCount = 0;
-        lastLoadError = "";
         for (ScriptFacade f : copy) {
             try { f.dispose(); } catch (Throwable ignored) {}
         }
+        loadFailureCount = 0;
+        lastLoadError = "";
+        disabledRuntimeErrors = 0;
+        lastDisabledRuntimeError = "";
     }
 
     static boolean manifestSandbox(ModInfo mod) {
@@ -145,7 +166,9 @@ public final class ScriptRuntime {
             String json = readResourceText(mod, "mod.json");
             if (json == null) return false;
             Map<String, Object> root = Json.parseObject(json);
-            Object v = root.get("scriptSandbox");
+            Map<String, Object> custom = Json.asObject(root.get("custom"));
+            Map<String, Object> sheep = custom == null ? null : Json.asObject(custom.get("sheep"));
+            Object v = sheep == null ? null : sheep.get("scriptSandbox");
             return Boolean.TRUE.equals(v) || "true".equalsIgnoreCase(String.valueOf(v));
         } catch (Throwable t) {
             return false;
@@ -268,8 +291,9 @@ public final class ScriptRuntime {
             String json = readResourceText(mod, "mod.json");
             if (json == null) return out;
             Map<String, Object> root = Json.parseObject(json);
-            Object raw = root.get("scripts");
-            if (raw == null) raw = root.get("script");
+            Map<String, Object> custom = Json.asObject(root.get("custom"));
+            Map<String, Object> sheep = custom == null ? null : Json.asObject(custom.get("sheep"));
+            Object raw = sheep == null ? null : sheep.get("scripts");
             if (raw instanceof String) {
                 String s = ((String) raw).trim();
                 if (!s.isEmpty()) out.add(s);

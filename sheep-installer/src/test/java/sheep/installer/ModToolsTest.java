@@ -44,7 +44,7 @@ class ModToolsTest {
         Path jar = tmp.resolve(name);
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(jar))) {
             zip.putNextEntry(new ZipEntry("mod.json"));
-            zip.write(("{\"id\":\"" + id + "\",\"version\":\"1.0.0\"}").getBytes(StandardCharsets.UTF_8));
+            zip.write(("{\"schemaVersion\":3,\"id\":\"" + id + "\",\"version\":\"1.0.0\"}").getBytes(StandardCharsets.UTF_8));
             zip.closeEntry();
             zip.putNextEntry(new ZipEntry("game/Test.txt"));
             zip.write("payload".getBytes(StandardCharsets.UTF_8));
@@ -64,7 +64,7 @@ class ModToolsTest {
 
         Path mod = tmp.resolve("my-mod");
         Path modJson = mod.resolve("mod.json");
-        write(modJson, "{\"id\":\"my.mod\",\"version\":\"1.0.0\"}");
+        write(modJson, "{\"schemaVersion\":3,\"id\":\"my.mod\",\"version\":\"1.0.0\"}");
         write(mod.resolve("game/Data.txt"), "data");
 
         String privateKey = keys.resolve("sheep-private.key").toString();

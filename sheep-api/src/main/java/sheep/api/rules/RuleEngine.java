@@ -80,8 +80,9 @@ public final class RuleEngine {
             String json = readResourceText(mod, "mod.json");
             if (json == null) return out;
             Map<String, Object> root = Json.parseObject(json);
-            Object raw = root.get("rules");
-            if (raw == null) raw = root.get("ruleFiles");
+            Map<String, Object> custom = Json.asObject(root.get("custom"));
+            Map<String, Object> sheep = custom == null ? null : Json.asObject(custom.get("sheep"));
+            Object raw = sheep == null ? null : sheep.get("rules");
             if (raw instanceof String) {
                 if (!((String) raw).trim().isEmpty()) out.add(((String) raw).trim());
             } else if (raw instanceof List) {

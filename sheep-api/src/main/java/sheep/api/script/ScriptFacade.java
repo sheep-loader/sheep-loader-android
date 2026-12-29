@@ -267,7 +267,7 @@ public final class ScriptFacade {
                     try {
                         listener.accept(event);
                     } catch (Throwable t) {
-                        ScriptFacade.this.error("event " + eventName + " listener failed: " + t, t);
+                        ScriptFacade.this.disableAfterListenerError("event " + eventName + " listener failed: " + t, t);
                     }
                 }
             });
@@ -291,7 +291,7 @@ public final class ScriptFacade {
                     try {
                         listener.accept(args);
                     } catch (Throwable t) {
-                        ScriptFacade.this.error("hook " + hook + " listener failed: " + t, t);
+                        ScriptFacade.this.disableAfterListenerError("hook " + hook + " listener failed: " + t, t);
                     }
                 }
             });
@@ -315,7 +315,7 @@ public final class ScriptFacade {
                     try {
                         return listener.test(args);
                     } catch (Throwable t) {
-                        ScriptFacade.this.error("cancellable hook " + hook + " listener failed: " + t, t);
+                        ScriptFacade.this.disableAfterListenerError("cancellable hook " + hook + " listener failed: " + t, t);
                         return false;
                     }
                 }
@@ -381,6 +381,18 @@ public final class ScriptFacade {
         }
     }
 
+    private void disableAfterListenerError(String message, Throwable t) {
+        error(message, t);
+        dispose();
+        if (log != null) {
+            log.error(prefix() + "disabled after listener error");
+        }
+    }
+
+    String fullId() {
+        return modId + ":" + scriptId;
+    }
+
     private void error(String message, Throwable t) {
         recordError(message);
         if (log != null && consumeLogQuota()) {
@@ -415,6 +427,9 @@ public final class ScriptFacade {
         List<AutoCloseable> toClose;
         List<Runnable> toCancel;
         synchronized (closeables) {
+            if (disposed) {
+                return;
+            }
             disposed = true;
             toClose = new ArrayList<AutoCloseable>(closeables);
             closeables.clear();
@@ -429,5 +444,6 @@ public final class ScriptFacade {
         for (Runnable r : toCancel) {
             try { r.run(); } catch (Throwable ignored) {}
         }
+        try { ScriptRuntime.onFacadeDisabled(this); } catch (Throwable ignored) {}
     }
 }

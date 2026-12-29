@@ -1,7 +1,7 @@
-# Sheep API 0.9.4
+# Sheep API 0.9.5
 
-> 公开 API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；跨 0.9.0+ / 1.0+ 的 `loaderApi` 写法与迁移规范见 [API_STABILITY.md](API_STABILITY.md)。  
-> **Android（0.9.4）**：手机运行时内置本 API（与 PC 0.9.4 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`scripts` / `scriptSandbox` 仅桌面端可用）。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 的 `game` 写 `aoh3-android-*`，可声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
+> 公开 Java API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；`mod.json` 自 **0.9.5** 起硬切 Fabric 风格 **`schemaVersion: 3`**；跨 0.9.0+ / 1.0+ 的 `depends.sheeploader` / `depends["sheep.api"]` 写法与迁移规范见 [API_STABILITY.md](API_STABILITY.md)，完整格式见 [MOD_FORMAT.md](MOD_FORMAT.md)。  
+> **Android（0.9.5）**：手机运行时内置本 API（与 PC 0.9.5 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取与内置 `sheep.api` 依赖）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`custom.sheep.scripts` / `scriptSandbox` 仅桌面端可用），生效的 Mixin 配置会被解析器拒绝；嵌套 JAR（`jars`）需先用 `pack-mod` 合并。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 使用 `"environment": "android"`（或 `"*"`），可声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
@@ -14,7 +14,7 @@ sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动
 `sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
 
 ```json
-"dependencies": { "sheep.api": ">=0.9.0, <2.0.0" }
+"depends": { "sheep.api": ">=0.9.0, <2.0.0" }
 ```
 
 ---
@@ -37,25 +37,31 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 ```json
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "example.my_mod",
   "version": "1.0.0",
-  "loaderApi": ">=0.9.0, <2.0.0",
-  "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
-  "entrypoints": { "main": "com.example.MyMod" },
-  "mixins": ["example.my_mod.mixins.json"]
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.0, <2.0.0",
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "entrypoints": {
+    "main": ["com.example.MyMod"]
+  },
+  "mixins": [
+    { "config": "example.my_mod.mixins.json", "environment": "pc" }
+  ]
 }
 ```
 
-`LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 mod jar/目录内的资源，避免多个 mod 同名资源冲突）。
+`LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 mod jar/目录内的资源，拒绝前导 `/` 绝对路径与 `..`，避免多个 mod 同名资源冲突）。
 
-- **嵌入代码按需执行（`embeddedCode`）**：若 `mod.json` 显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。Android Mod 若声明了 `embeddedCode.dex`，还可在 Mod 根目录通过 `android-permissions.json` 声明所需 Android 权限（如 `android.permission.INTERNET`），由加载器启动时检查改包 Manifest 并申请未授予的权限；格式与限制见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
+- **嵌入代码按需执行（`custom.sheep.embeddedCode`）**：若 `mod.json` 在 `custom.sheep` 中显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。Android Mod 若声明了 `embeddedCode.dex`，还可在 Mod 根目录通过 `android-permissions.json` 声明所需 Android 权限（如 `android.permission.INTERNET`），由加载器启动时检查改包 Manifest 并申请未授予的权限；格式与限制见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
 
-加载顺序：解析/校验 mod → 把代码 mod 的 jar 追加到系统类加载器 → 启动 Mixin 并注册所有 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ 按加载顺序执行所有 `ModInitializer.onLoad` → 构建数据/资源覆盖层。
+加载顺序：解析/校验 mod → 把代码 mod 的 jar（含嵌套 JAR）追加到系统类加载器 → 启动 Mixin 并注册所有生效的 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ **先注册所有启用 Mod 及其 `LoaderContext`，再按加载顺序执行所有入口类（`main` + 平台键）的 `ModInitializer.onLoad`** → 构建数据/资源覆盖层。
 
 - Mixin 配置和入口类均已注册后才执行入口；Mixin 配置或初始化失败会中止带 mod 启动并写日志（不会半加载运行）。
-- `mod.json` 的 `game` 支持精确适配器 ID、`*` 与前缀通配符（如 `aoh3-win32-*`）。
+- `mod.json` 的平台筛选使用 `environment`（`"*"` / `"pc"` / `"android"`）；加载器不再按游戏构建版本过滤 Mod，适配器只用于 Hook 选择与字节码适配。
 
 ### 1.2 底层 Mixin mod
 
@@ -85,7 +91,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `SheepApi.events()` | 类型化同步事件总线；`on(type, listener)`、`on(type, priority, listener)`、`on(type, Dispatch.MAIN_THREAD, listener)`、`on(type, priority, dispatch, listener)`、`post(event)`；监听器异常隔离（连续 5 次移除） |
 | `SheepApi.scheduler()` | `runOnMainThread(task)`、`submit(Callable)` / `callOnMainThread(Callable)` 返回 `Future`、`runLater(frames, task)`、`repeat(delay, interval, task)`、`runLaterSeconds(seconds, task)`、`repeatSeconds(...)`、`Cancellable.cancel()`、`clear()` |
 | `SheepApi.configDir()` / `SheepApi.config(file)` | `sheep.api` 自身配置目录/文件（兼容保留） |
-| `SheepApi.configDir(modId)` / `SheepApi.config(modId, file)` | **按 mod 隔离**的配置目录/文件：`sheep-mod/.sheep/config/<modId>/<file>`；`modId` 会校验路径穿越 |
+| `SheepApi.configDir(modId)` / `SheepApi.config(modId, file)` | **按 mod 隔离**的配置目录/文件：`sheep-mod/.sheep/config/<modId>/<file>`；`modId` 与 `file` 都会校验路径穿越、绝对路径与路径分隔符 |
 | `SheepApi.sheepHome()` | 模组根目录（通常为 `<gameDir>/sheep-mod`） |
 | `SheepApi.isMainThread()` | 当前是否为主线程 |
 | `SheepApi.ui()` | UI 注册表（见下） |
@@ -330,12 +336,12 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 ### 3.6 脚本 Mod（JavaScript，0.9.0）
 
-- 在 `mod.json` 中声明 `"scripts": ["scripts/main.js"]`（路径相对 mod 根目录），脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们（手机端不支持 scripts）。
+- 在 `mod.json` 的 `custom.sheep.scripts` 中声明 `["scripts/main.js"]`（路径相对 mod 根目录），脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们（手机端不支持 scripts）。
 - 脚本内绑定 `Sheep` 门面：`Sheep.on(eventName, fn)`、`onHook`、`onCancellableHook`、`scheduleFrames/Seconds`、`repeatFrames/Seconds`、`config`、`actions()`、`content()`、`ui()`、`playerCivilization()` 等；支持全部类型化事件名与取消 `e.cancel()`。
 - 脚本 `scripts/` 不计入 overlay 目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 mod。
 - 完整说明、事件名列表与示例见 [SCRIPTING.md](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。
-- 0.9.0：没有脚本 mod 时不启动 JS 引擎（懒加载）；`"scriptSandbox": true` 启用 Nashorn ClassFilter 白名单沙箱；`SheepApi.reloadScripts()` 热重载脚本（旧监听器被释放）。
-- **声明式 JSON 规则（0.9.0）**：`mod.json` 的 `"rules": ["rules/main.json"]` 由 `RuleEngine` 加载，支持事件名、字段条件（`eq/ne/gt/gte/lt/lte/contains/in/truthy`）、`chance`、`cancel` 以及 `addGold/setRelation/declareWar/toast/log` 等动作；格式见 [RULES.md](RULES.md)，源码示例 `examples/example-rules-mod/`。
+- 0.9.0：没有脚本 mod 时不启动 JS 引擎（懒加载）；`custom.sheep.scriptSandbox: true` 启用 Nashorn ClassFilter 白名单沙箱；`SheepApi.reloadScripts()` 热重载脚本（旧监听器被释放）。监听器抛异常会禁用该脚本并从 loaded/active 中移除。
+- **声明式 JSON 规则（0.9.0）**：`mod.json` 的 `custom.sheep.rules`（如 `["rules/main.json"]`）由 `RuleEngine` 加载，支持事件名、字段条件（`eq/ne/gt/gte/lt/lte/contains/in/truthy`）、`chance`、`cancel` 以及 `addGold/setRelation/declareWar/toast/log` 等动作；格式见 [RULES.md](RULES.md)，源码示例 `examples/example-rules-mod/`。
 
 ---
 

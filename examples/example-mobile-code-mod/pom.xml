@@ -6,7 +6,7 @@
   <parent>
     <groupId>sheep.mod</groupId>
     <artifactId>sheep-loader-parent</artifactId>
-    <version>0.9.4</version>
+    <version>0.9.5</version>
     <relativePath>../../pom.xml</relativePath>
   </parent>
   <artifactId>example-mobile-code-mod</artifactId>

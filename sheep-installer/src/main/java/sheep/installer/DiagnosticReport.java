@@ -230,13 +230,15 @@ final class DiagnosticReport {
         }
         try {
             Map<String, Object> root = Json.parseObject(json);
+            Object schema = root.get("schemaVersion");
             sb.append(indent).append("id=").append(Json.asString(root.get("id"), "?"))
                     .append(" name=").append(Json.asString(root.get("name"), "?"))
                     .append(" version=").append(Json.asString(root.get("version"), "?"))
-                    .append(" loaderApi=").append(Json.asString(root.get("loaderApi"), "*"));
-            Object deps = root.get("dependencies");
+                    .append(" schema=").append(schema == null ? "?" : String.valueOf(schema))
+                    .append(" environment=").append(Json.asString(root.get("environment"), "*"));
+            Object deps = root.get("depends");
             if (deps instanceof Map && !((Map<?, ?>) deps).isEmpty()) {
-                sb.append(" dependencies=").append(deps);
+                sb.append(" depends=").append(deps);
             }
             sb.append('\n');
         } catch (Exception e) {

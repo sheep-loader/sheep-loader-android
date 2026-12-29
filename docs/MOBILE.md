@@ -1,4 +1,4 @@
-# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.4
+# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.5
 
 Sheep Mobile 由两部分组成：
 
@@ -93,7 +93,7 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 ```
 
 - 识别规则与桌面一致：`sheep-mod/` 下只识别**含 `mod.json` 的文件夹**和**严格以 `.jar` 结尾的文件**；`xxx.jar.bak`、`xxx.jar.disabled` 等不会被识别。
-- 数据 mod 的 `mod.json` 需声明兼容手机适配器，例如 `"game": ["aoh3-android-*"]`（或 `"*"`）；`game: ["aoh3-win32-*"]` 的桌面专属 mod 不会在手机加载。
+- 数据 mod 的 `mod.json` 使用 `schemaVersion: 3`，并通过 `"environment": "android"`（或 `"*"`）声明手机可用；`"environment": "pc"` 的桌面专属 mod 不会在手机加载（平台跳过不记为错误）。不再使用旧 `game` 构建通配符或 `loaderApi`/`dependencies` 顶层字段。
 - 覆盖与补丁同时通过 `Gdx.files.internal(...)` 和 `FileManager.loadFile(...)` 生效；原 APK 内资源只读，不会被写回。
 
 ### 1.5 代码 mod 与 pack-mod
@@ -106,17 +106,17 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机运行时内置 `sheep-api` 0.9.4 共享基线；可以在 `mod.json` 中保留 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
+- 手机运行时内置 `sheep-api` 0.9.5 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
 - 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
-- **嵌入 DEX 按需执行（`embeddedCode.dex`）**：Mod 可在 `mod.json` 显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
+- **嵌入 DEX 按需执行（`custom.sheep.embeddedCode.dex`）**：Mod 可在 `mod.json` 的 `custom.sheep` 中显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
 - **Android 权限声明（`android-permissions.json`）**：声明了 `embeddedCode.dex` 的 Mod 可在 Mod 根目录（目录 Mod 根部或 JAR 根部条目）放置 `android-permissions.json`，例如 `{"permissions":["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"]}`。加载器解析时校验格式与权限名，启动时汇总所有启用 Mod 的声明，对改包 APK Manifest 中已声明但尚未授予的权限通过游戏 Activity 请求；未在 Manifest 声明的权限会警告跳过，未声明 `embeddedCode.dex` 却带该文件的 Mod 会被禁用。`INTERNET`/`ACCESS_NETWORK_STATE` 已由 patcher 默认加入 Manifest；其它危险权限（如 `CAMERA`）需用 `patch --permission android.permission.CAMERA` 对**原始 APK** 重新改包（旧版 patched APK 不含联网等新默认权限，也需要重新改包）。权限是应用级能力，不按 Mod 隔离；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Android 权限声明一节。
-- **加密 Mod（`sheep-crypt-v1`）**：把 `sheep-crypto-android.jar` 放入 `sheep-mod/` 后，可由加密工具生成只含明文 `mod.json` 与 `sheep.cipher/payload.zip` 的加密 Mod；加载器会在 overlay/DEX 加载前通过解密 Mod 向密钥服务器校验 token、获取随机 DEK 并逐文件解密，解密后的资源与 DEX 分别进入 overlay 和 `InMemoryDexClassLoader`。改包 APK 需要 `INTERNET` 权限（当前 patcher 默认已加入），启动时会同步等待密钥服务器响应（默认超时 15 秒）；第一版不支持加密 Mixin/embeddedCode/android-permissions。详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的加密 Mod 一节与 `sheep-crypto` 工程 README。
+- **归档 Mod（`custom.sheep.encryptedArchive` / `sheep-crypt-v1`）**：把 `sheep-crypto-android.jar` 放入 `sheep-mod/` 后，可由工具生成只含明文 `mod.json`（`custom.sheep.encryptedArchive`、`depends.sheep.crypto`）与 `sheep.cipher/payload.zip` 的归档 Mod；加载器会在 overlay/DEX 加载前通过解密 Mod 向密钥服务器校验 token、获取随机 DEK 并逐文件解密，解密后的资源与 DEX 分别进入 overlay 和 `InMemoryDexClassLoader`。改包 APK 需要 `INTERNET` 权限（当前 patcher 默认已加入），启动时会同步等待密钥服务器响应（默认超时 15 秒）；第一版不支持加密 Mixin/嵌套 JAR/embeddedCode/android-permissions。详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 `custom.sheep.encryptedArchive` 一节与 `sheep-crypto` 工程 README。
 
-0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `"rules"`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
+0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认 CJK 字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制。
+0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认 CJK 字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。
 
 ### 1.6 图形管理器
 
@@ -147,11 +147,14 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 | 能力 / 特性 | PC | Android | 说明 |
 |---|---|---|---|
+| Mod 格式（`schemaVersion: 3`） | ✅ | ✅ | Fabric 风格顶层字段与 `custom.sheep`；旧 `schema: 2` 硬切拒绝 |
+| 平台筛选（`environment`） | ✅ | ✅ | `"*"` / `"pc"` / `"android"`；不再按游戏构建版本过滤（适配器仅用于 Hook 选择） |
 | 数据 Mod / JSON 补丁 / 语言覆盖 | ✅ | ✅ | 共享 `sheep-core` overlay 与语言合并管线 |
-| 声明式 JSON 规则（`rules`） | ✅ | ✅ | 手机端仅对已接入 Hook 触发的事件生效；`cancel` 仅部分事件可用 |
-| Java API 代码 Mod | ✅ | ✅ | Android 需用 `pack-mod` 转 DEX jar 后加载 |
-| 脚本 Mod（`scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
-| Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换 |
+| 声明式 JSON 规则（`custom.sheep.rules`） | ✅ | ✅ | 手机端仅对已接入 Hook 触发的事件生效；`cancel` 仅部分事件可用 |
+| Java API 代码 Mod | ✅ | ✅ | Android 需用 `pack-mod` 转 DEX jar 后加载；支持 `entrypoints.main` + 平台键（`pc`/`android`） |
+| 嵌套 JAR（`jars`） | ✅ | ❌ | PC 目录 Mod 用相对路径、JAR Mod 提取到 `.sheep/cache/nested/<modId>`；Android 拒绝嵌套 JAR，需 `pack-mod` 合并 |
+| 脚本 Mod（`custom.sheep.scripts` / `scriptSandbox`） | ✅ | ❌ | 仅 PC JVM 的 Nashorn；手机端记录错误并跳过 |
+| Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换，Android 遇到生效 Mixin 配置会拒绝该 Mod |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ✅ | 共享 API；手机端渲染与输入已纳入长时间实机验证 |
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
@@ -161,10 +164,10 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 脚本热重载 `reloadScripts()` | ✅ | ❌ | 依赖 Nashorn |
 | 规则热重载 `reloadRules()` | ✅ | ✅ | 共享 `RuleEngine` |
 | 内置自测 `runSelfTest()` | ✅ | ✅ | 共享 `SelfTest`；已纳入长时间实机验证 |
-| 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `dependencies.sheep.api` |
+| 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `depends.sheep.api`（虚拟内置 API）；PC 使用实际 `sheep-api.jar` |
 | PC / Android 实机验收 | ✅ 已实机验证 | ✅ 已实机验证 | 作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录） |
 
-**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带 `mixins` 的 mod 会被拒绝并给出原因）、Nashorn JavaScript 脚本 mod（`scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带生效 `mixins` 配置的 mod 会被拒绝并给出原因；仅声明 `environment: "pc"` 的 Mixin 在 Android 不生效）、嵌套 JAR（`jars` 会报 `pack-mod` 提示并禁用）、Nashorn JavaScript 脚本 mod（`custom.sheep.scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
 ---
 

@@ -1,12 +1,18 @@
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "sheep.example.rules",
   "name": "Sheep Example Rules Mod",
   "version": "1.0.0",
-  "loaderApi": ">=0.9.0, <2.0.0",
-  "game": ["aoh3-win32-*"],
-  "dependencies": {
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.0, <2.0.0",
     "sheep.api": ">=0.9.0, <2.0.0"
   },
-  "rules": ["rules/main.json"]
+  "custom": {
+    "sheep": {
+      "rules": [
+        "rules/main.json"
+      ]
+    }
+  }
 }

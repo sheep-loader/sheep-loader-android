@@ -71,7 +71,7 @@ class ScriptRuntimeTest {
         Path dir = tmp.resolve("script-mod");
         Files.createDirectories(dir);
         Files.write(dir.resolve("mod.json"),
-                "{\"schema\":2,\"id\":\"test.script\",\"scripts\":[\"main.js\",\"extra.js\"]}"
+                "{\"schemaVersion\":3,\"id\":\"test.script\",\"custom\":{\"sheep\":{\"scripts\":[\"main.js\",\"extra.js\"]}}}"
                         .getBytes(StandardCharsets.UTF_8));
         Files.write(dir.resolve("main.js"), "Sheep.log('hi');".getBytes(StandardCharsets.UTF_8));
         ModInfo dirInfo = new ModInfo("test.script", "Script Mod", "1.0.0", dir, false);
@@ -82,7 +82,7 @@ class ScriptRuntimeTest {
         Path nested = tmp.resolve("nested-script-mod");
         Files.createDirectories(nested.resolve("scripts"));
         Files.write(nested.resolve("mod.json"),
-                "{\"schema\":2,\"id\":\"test.nested\",\"scripts\":[\"scripts/main.js\"]}"
+                "{\"schemaVersion\":3,\"id\":\"test.nested\",\"custom\":{\"sheep\":{\"scripts\":[\"scripts/main.js\"]}}}"
                         .getBytes(StandardCharsets.UTF_8));
         Files.write(nested.resolve("scripts/main.js"), "Sheep.log('nested');".getBytes(StandardCharsets.UTF_8));
         ModInfo nestedInfo = new ModInfo("test.nested", "Nested Script Mod", "1.0.0", nested, false);
@@ -92,7 +92,7 @@ class ScriptRuntimeTest {
         Path jar = tmp.resolve("script-mod.jar");
         try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(Files.newOutputStream(jar))) {
             z.putNextEntry(new java.util.zip.ZipEntry("mod.json"));
-            z.write("{\"schema\":2,\"id\":\"test.script.jar\",\"scripts\":\"main.js\"}".getBytes(StandardCharsets.UTF_8));
+            z.write("{\"schemaVersion\":3,\"id\":\"test.script.jar\",\"custom\":{\"sheep\":{\"scripts\":\"main.js\"}}}".getBytes(StandardCharsets.UTF_8));
             z.closeEntry();
             z.putNextEntry(new java.util.zip.ZipEntry("main.js"));
             z.write("Sheep.log('from jar');".getBytes(StandardCharsets.UTF_8));

@@ -188,7 +188,7 @@ public final class SheepMobileRuntime {
             logActiveMods();
             initApi();
             for (ModManifest m : activeMods) {
-                if (!m.hasEntrypoint()) {
+                if (!m.hasEntrypoint(true)) {
                     continue;
                 }
                 loadCodeMod(m);
@@ -404,14 +404,20 @@ public final class SheepMobileRuntime {
             ClassLoader loader = platform.loadDex(m.id, dexFiles, parent);
             modClassLoaderChain = loader;
             modClassLoaders.put(m.id, loader);
-            Class<?> cls = Class.forName(m.mainClass, true, loader);
-            Object instance = cls.getDeclaredConstructor().newInstance();
-            if (!(instance instanceof ModInitializer)) {
-                log.error("Mod " + m.id + ": entrypoint " + m.mainClass + " does not implement sheep.loader.api.ModInitializer");
+            List<String> entryClasses = m.entrypointClasses(true);
+            if (entryClasses.isEmpty()) {
                 return;
             }
-            ((ModInitializer) instance).onLoad(contextFor(m));
-            log.info("Loaded code mod " + m.id + " (" + m.mainClass + ")");
+            for (String entryClass : entryClasses) {
+                Class<?> cls = Class.forName(entryClass, true, loader);
+                Object instance = cls.getDeclaredConstructor().newInstance();
+                if (!(instance instanceof ModInitializer)) {
+                    log.error("Mod " + m.id + ": entrypoint " + entryClass + " does not implement sheep.loader.api.ModInitializer");
+                    continue;
+                }
+                ((ModInitializer) instance).onLoad(contextFor(m));
+                log.info("Loaded code mod " + m.id + " (" + entryClass + ")");
+            }
         } catch (Throwable t) {
             log.error("Failed to load code mod " + m.id + ": " + t.getMessage(), t);
         }

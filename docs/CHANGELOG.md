@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
+- **Mod 格式升级（硬切 `schemaVersion: 3`）**：共享 `sheep-core`/`sheep-api`/加载器与 Android 运行时同步到 Fabric 风格顶层字段（`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`）；旧 `schema: 2` 清单返回明确迁移错误；sheep 专属字段统一放在 `custom.sheep`（`loadAfter`/`priority`/`rules`/`scripts`/`scriptSandbox`/`embeddedCode`/`encryptedArchive`/`rainfall`）。
+- **平台与依赖模型**：删除 `game` 构建版本筛选，改用 `environment: "*" | "pc" | "android"`；`entrypoints` 按 `main` + `android` 执行多个入口类；`depends` 支持字符串/数组 OR、空格/逗号 AND、`||` OR；`recommends`/`suggests` 可选、`breaks`/`conflicts` 命中禁用声明方、`provides` 别名；虚拟 `sheeploader` 与 Android 内置 `sheep.api` 自动满足依赖；非法 SemVer 范围只禁用对应 Mod。Android 解析器继续拒绝生效的 Mixin 配置（仅 `environment: "pc"` 的 Mixin 不生效也不拒绝），拒绝嵌套 JAR（提示先用 `pack-mod` 合并），代码 Mod 必须是含 `classes*.dex` 的 DEX jar。
+- **Gauntlet 修复同步**：`ModResolver` 非法范围隔离；`MobileLoaderContext.readResource`/`ResourceManager` 拒绝前导 `/`；`SheepApi.config`/`ModConfig` 拒绝文件名路径穿越；脚本监听器异常后移出 loaded/active；示例/gauntlet 清单与 `MobileRuntimeTest` 全部迁移到 `schemaVersion: 3`，`custom.sheep` 路径同步到 `ScriptRuntime`/`RuleEngine`/`SheepMobileRuntime`。
+- **工具与文档**：Android 模块与 PC 共享基线同步到版本 **0.9.5**（`pom.xml`、`Adapter.VERSION_CODE = 905`、适配器 `loaderApi`、示例、文档、打包脚本与函数表站点）；`docs/MOD_FORMAT.md`、`API_STABILITY.md`、`MOBILE.md` 等补充 `schemaVersion: 3`、`custom.sheep`、Android 权限/嵌套 JAR 说明；`sheep-crypto` 清单与工具同步新格式；冻结的 Java API 签名保持不变。
+
 ## 0.9.4 — 工程化与加密 Mod 支持
 - **版本同步**：版本号同步到 **0.9.4**（`pom.xml`、加载器/API/安装器常量、`Adapter.VERSION_CODE = 904`、适配器 `loaderApi`、示例、当前版本文档、打包脚本与函数表站点）；Android 共享基线同步到 PC 0.9.4。
 - **加密 Mod（`sheep-crypt-v1`）**：新增 `encryptedArchive` 外层声明与 Android 运行时解析前解密流程；配套独立工程 `sheep-crypto`（独立 core `.jar/.dex`、PC/Android 解密 Mod、加密工具、参考密钥服务端）。归档使用 ZIP STORE 纯归档并对每个文件独立 AES-256-GCM 加密；`game/` 资源、`patches/`、`lang/` 与 `MobileLoaderContext.readResource` 通过解密条目加载，DEX 通过 `InMemoryDexClassLoader` 在内存加载。密钥通过服务端 token 校验 + ECDH/HKDF 包装随机 DEK 下发，支持 `serverUrl`/`clientToken`/`expectedServerToken`；第一版不支持加密 Mixin/embeddedCode/android-permissions。新增 `OverlayEngine` 虚拟条目源、`ModResolution.decryptedEntries`、Android 解密加载端到端测试。

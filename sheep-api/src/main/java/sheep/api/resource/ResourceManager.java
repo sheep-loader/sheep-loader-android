@@ -90,10 +90,10 @@ public final class ResourceManager {
         if (path == null || path.trim().isEmpty()) {
             throw new IllegalArgumentException("resource path is required");
         }
-        String normalized = path.replace('\\', '/');
-        while (normalized.startsWith("/")) {
-            normalized = normalized.substring(1);
+        if (path.startsWith("/") || path.startsWith("\\")) {
+            throw new IllegalArgumentException("resource path must be relative: " + path);
         }
+        String normalized = path.replace('\\', '/');
         if (normalized.isEmpty()) {
             throw new IllegalArgumentException("resource path is required");
         }

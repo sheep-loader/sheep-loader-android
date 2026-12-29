@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Sheep API Function Reference",
-    "version": "0.9.4",
+    "version": "0.9.5",
     "platforms": [
       "PC",
       "Android"
@@ -18,7 +18,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.4"
+      "loaderApi": "0.9.5"
     },
     {
       "adapterId": "aoh3-win32-20261219",
@@ -29,7 +29,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.4"
+      "loaderApi": "0.9.5"
     },
     {
       "adapterId": "aoh3-win32-20241021",
@@ -40,10 +40,22 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.4"
+      "loaderApi": "0.9.5"
     }
   ],
   "featureMatrix": [
+    {
+      "feature": "Mod 格式（schemaVersion: 3）",
+      "pc": "ok",
+      "android": "ok",
+      "note": "Fabric 风格顶层字段与 custom.sheep；旧 schema: 2 硬切拒绝"
+    },
+    {
+      "feature": "平台筛选（environment）",
+      "pc": "ok",
+      "android": "ok",
+      "note": "\"*\" / \"pc\" / \"android\"；不再按游戏构建版本过滤（适配器仅用于 Hook 选择）"
+    },
     {
       "feature": "数据 Mod / JSON 补丁 / 语言覆盖",
       "pc": "ok",
@@ -51,7 +63,7 @@
       "note": "共享 sheep-core overlay 与语言合并管线"
     },
     {
-      "feature": "声明式 JSON 规则（rules）",
+      "feature": "声明式 JSON 规则（custom.sheep.rules）",
       "pc": "ok",
       "android": "ok",
       "note": "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"
@@ -60,10 +72,16 @@
       "feature": "Java API 代码 Mod",
       "pc": "ok",
       "android": "ok",
-      "note": "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载"
+      "note": "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载；支持 entrypoints.main + 平台键"
     },
     {
-      "feature": "JavaScript 脚本 Mod（scripts / scriptSandbox）",
+      "feature": "嵌套 JAR（jars）",
+      "pc": "ok",
+      "android": "no",
+      "note": "PC 目录 Mod 用相对路径、JAR Mod 提取到 .sheep/cache/nested/<modId>；Android 拒绝嵌套 JAR，需 pack-mod 合并"
+    },
+    {
+      "feature": "JavaScript 脚本 Mod（custom.sheep.scripts / scriptSandbox）",
       "pc": "ok",
       "android": "no",
       "note": "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"
@@ -72,7 +90,7 @@
       "feature": "Mixin / ASM 任意字节码注入",
       "pc": "ok",
       "android": "no",
-      "note": "PC 端 Agent + Mixin；ART 不支持运行时类转换"
+      "note": "PC 端 Agent + Mixin；ART 不支持运行时类转换，Android 遇到生效 Mixin 配置会拒绝该 Mod"
     },
     {
       "feature": "ASM 原生按钮注入（NativeUi.addButton）",
@@ -132,7 +150,7 @@
       "feature": "依赖内置 sheep.api",
       "pc": "ok",
       "android": "ok",
-      "note": "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"
+      "note": "Android 自动满足 depends.sheep.api（虚拟内置 API）；PC 使用实际 sheep-api.jar"
     },
     {
       "feature": "PC / Android 实机验收",
@@ -2922,7 +2940,7 @@
     },
     {
       "iface": "ScriptRuntime",
-      "sig": "mod.json: \"scripts\": [\"main.js\"], \"scriptSandbox\": true",
+      "sig": "mod.json: custom.sheep.scripts = [\"scripts/main.js\"], scriptSandbox: true",
       "returns": "—",
       "desc": "JavaScript 脚本 mod（Nashorn，PC JVM；手机端不支持）",
       "platform": "pc"

@@ -5,14 +5,17 @@ import sheep.loader.crypto.EncryptedArchiveHandler;
 import sheep.loader.crypto.EncryptedArchiveRequest;
 import sheep.loader.crypto.EncryptedModSupport;
 import sheep.loader.log.SheepLog;
-import sheep.loader.util.SemVer;
+import sheep.loader.util.Hashes;
+import sheep.loader.util.VersionRequirement;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.DirectoryStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -22,6 +25,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.PriorityQueue;
 import java.util.Set;
@@ -31,33 +35,38 @@ import java.util.zip.ZipFile;
 
 /**
  * Discovers mod packages directly under {@code sheep-mod/} and resolves
- * compatibility, dependencies, load order and code-package conflicts.
+ * schemaVersion 3 metadata, dependencies, platform environment, load order and
+ * code-package conflicts. Mod metadata no longer restricts the game build.
  */
 public final class ModResolver {
+    private static final String LOADER_ID = "sheeploader";
+    private static final String API_ID = "sheep.api";
+
     private ModResolver() {
     }
 
     public static ModResolution resolve(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log) {
-        return resolve(sheepHome, adapter, config, log, false, null);
+        return resolve(sheepHome, adapter, config, log, null);
     }
 
+    /** Resolves mods and decrypts encrypted archives through the supplied decryptor mod handler. */
     public static ModResolution resolve(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log,
                                         EncryptedArchiveHandler decryptor) {
-        return resolve(sheepHome, adapter, config, log, false, decryptor);
+        return resolveInternal(sheepHome, adapter, config, log, false, decryptor);
     }
 
-    /** Android variant: code jars must contain DEX (classes*.dex), Mixin configs are rejected. */
+    /** Android variant: entrypoints use Android DEX, environment filters pc/android, mixins rejected on ART. */
     public static ModResolution resolveAndroid(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log) {
-        return resolveAndroid(sheepHome, adapter, config, log, null);
+        return resolveInternal(sheepHome, adapter, config, log, true, null);
     }
 
     public static ModResolution resolveAndroid(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log,
                                                EncryptedArchiveHandler decryptor) {
-        return resolve(sheepHome, adapter, config, log, true, decryptor);
+        return resolveInternal(sheepHome, adapter, config, log, true, decryptor);
     }
 
-    private static ModResolution resolve(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log,
-                                         boolean androidDex, EncryptedArchiveHandler decryptor) {
+    private static ModResolution resolveInternal(Path sheepHome, Adapter adapter, ModConfig config, SheepLog log,
+                                                 boolean androidDex, EncryptedArchiveHandler decryptor) {
         Map<String, ModManifest> candidates = new TreeMap<String, ModManifest>();
         Map<String, String> errors = new LinkedHashMap<String, String>();
         discover(sheepHome, candidates, errors, log);
@@ -66,18 +75,24 @@ public final class ModResolver {
         Set<String> disabledByConfig = new LinkedHashSet<String>();
 
         for (ModManifest m : new ArrayList<ModManifest>(candidates.values())) {
+            for (String warning : m.warnings) {
+                log.warn("Mod " + m.id + ": " + warning);
+            }
             if (config.disabled.contains(m.id)) {
                 failed.add(m.id);
                 disabledByConfig.add(m.id);
                 log.info("Mod disabled by config: " + m.id);
                 continue;
             }
-            if (!SemVer.satisfies(Adapter.API_VERSION, m.loaderApi)) {
+            if (!m.environmentMatches(androidDex)) {
                 failed.add(m.id);
-                errors.put(m.id, "requires loader API " + m.loaderApi + " but loader provides " + Adapter.API_VERSION);
-            } else if (!gameMatches(m, adapter)) {
+                log.info("Mod skipped on this platform: " + m.id + " (environment=" + m.environment + ")");
+                continue;
+            }
+            String nestedError = prepareNestedJars(m, sheepHome, androidDex);
+            if (nestedError != null) {
                 failed.add(m.id);
-                errors.put(m.id, "not compatible with game adapter " + adapter.adapterId + " (mod supports " + m.gameVersions + ")");
+                errors.put(m.id, nestedError);
             }
         }
 
@@ -85,28 +100,27 @@ public final class ModResolver {
         Map<String, Set<String>> claimedClasses = new HashMap<String, Set<String>>();
         Map<String, Map<String, byte[]>> decryptedEntries = new LinkedHashMap<String, Map<String, byte[]>>();
         Map<String, ModSignature.Result> signatureResults = new LinkedHashMap<String, ModSignature.Result>();
+        Set<String> warnedRecommendations = new HashSet<String>();
+
         while (true) {
             boolean newlyFailed = false;
 
-            // 1. Required dependencies must exist among active mods and satisfy the version range.
+            // 1. Required dependencies: virtual loader/API mods plus candidates and provides aliases.
+            Map<String, String> providedBy = buildProvidedBy(candidates, failed);
             for (ModManifest m : candidates.values()) {
                 if (failed.contains(m.id)) {
                     continue;
                 }
-                for (Map.Entry<String, String> dep : m.dependencies.entrySet()) {
-                    ModManifest target = candidates.get(dep.getKey());
+                for (Map.Entry<String, List<String>> dep : m.dependencies.entrySet()) {
+                    Target target = findTarget(dep.getKey(), candidates, failed, providedBy, androidDex);
                     String reason = null;
-                    if (target == null && androidDex && "sheep.api".equals(dep.getKey())) {
-                        // The Android runtime embeds sheep-api instead of loading sheep-api.jar from sheep-mod/.
-                        if (!SemVer.satisfies(Adapter.API_VERSION, dep.getValue())) {
-                            reason = "dependency 'sheep.api' version " + Adapter.API_VERSION + " does not satisfy " + dep.getValue();
-                        }
-                    } else if (target == null) {
-                        reason = "missing dependency '" + dep.getKey() + "' (" + dep.getValue() + ")";
-                    } else if (failed.contains(target.id)) {
+                    if (target == null) {
+                        reason = "missing dependency '" + dep.getKey() + "' (" + String.join(" || ", dep.getValue()) + ")";
+                    } else if (target.failed) {
                         reason = "dependency '" + dep.getKey() + "' is disabled";
-                    } else if (!SemVer.satisfies(target.version, dep.getValue())) {
-                        reason = "dependency '" + dep.getKey() + "' version " + target.version + " does not satisfy " + dep.getValue();
+                    } else if (!VersionRequirement.matchesAny(target.version, dep.getValue())) {
+                        reason = "dependency '" + dep.getKey() + "' version " + target.version
+                                + " does not satisfy " + String.join(" || ", dep.getValue());
                     }
                     if (reason != null) {
                         failed.add(m.id);
@@ -120,27 +134,24 @@ public final class ModResolver {
                 continue;
             }
 
-            // 1b. Declarative conflicts: disable every declaring mod whose active target matches the range.
-            // Evaluate against a snapshot before applying failures so mutually-declared conflicts disable both sides.
+            // 1a. Optional dependencies: log only, never disable the declaring mod.
+            for (ModManifest m : candidates.values()) {
+                if (failed.contains(m.id)) {
+                    continue;
+                }
+                logOptionalDependencies(m.id, "recommends", m.recommends, candidates, failed, providedBy, androidDex, log, warnedRecommendations, true);
+                logOptionalDependencies(m.id, "suggests", m.suggests, candidates, failed, providedBy, androidDex, log, warnedRecommendations, false);
+            }
+
+            // 1b. Declarative conflicts/breaks: snapshot before failures so mutual declarations disable both sides.
             Map<String, String> conflictErrors = new LinkedHashMap<String, String>();
             for (ModManifest m : candidates.values()) {
                 if (failed.contains(m.id)) {
                     continue;
                 }
-                for (Map.Entry<String, String> conflict : m.conflicts.entrySet()) {
-                    ModManifest target = candidates.get(conflict.getKey());
-                    String targetVersion = null;
-                    if (target != null && !failed.contains(target.id)) {
-                        targetVersion = target.version;
-                    } else if (androidDex && "sheep.api".equals(conflict.getKey())) {
-                        // The Android runtime embeds sheep-api instead of loading sheep-api.jar from sheep-mod/.
-                        targetVersion = Adapter.API_VERSION;
-                    }
-                    if (targetVersion != null && SemVer.satisfies(targetVersion, conflict.getValue())) {
-                        conflictErrors.put(m.id, "conflicts with '" + conflict.getKey() + "' version " + targetVersion
-                                + " (declared " + conflict.getValue() + ")");
-                        break;
-                    }
+                checkConflicts(m.id, "breaks", m.breaks, candidates, failed, providedBy, androidDex, conflictErrors);
+                if (!conflictErrors.containsKey(m.id)) {
+                    checkConflicts(m.id, "conflicts", m.conflicts, candidates, failed, providedBy, androidDex, conflictErrors);
                 }
             }
             if (!conflictErrors.isEmpty()) {
@@ -159,6 +170,10 @@ public final class ModResolver {
                 }
                 if (!m.mixins.isEmpty()) {
                     decryptErrors.put(m.id, "encrypted mods do not support mixins (sheep-crypt-v1)");
+                    continue;
+                }
+                if (!m.jars.isEmpty()) {
+                    decryptErrors.put(m.id, "encrypted mods do not support nested jars (sheep-crypt-v1)");
                     continue;
                 }
                 if (decryptor == null) {
@@ -192,7 +207,7 @@ public final class ModResolver {
                 continue;
             }
 
-            // 1d. Optional detached signature verification: reject invalid signed mods; unsigned mods remain loadable.
+            // 1d. Optional detached signature verification.
             Map<String, String> signatureErrors = new LinkedHashMap<String, String>();
             for (ModManifest m : candidates.values()) {
                 if (failed.contains(m.id)) {
@@ -216,39 +231,43 @@ public final class ModResolver {
             }
 
             // 2. Build ordering graph and run Kahn's algorithm with deterministic priority/id tie-breaking.
+            Set<String> active = new LinkedHashSet<String>();
             Map<String, Set<String>> outgoing = new HashMap<String, Set<String>>();
             Map<String, Integer> indegree = new HashMap<String, Integer>();
-            List<String> active = new ArrayList<String>();
             for (ModManifest m : candidates.values()) {
                 if (!failed.contains(m.id)) {
                     active.add(m.id);
                     outgoing.put(m.id, new LinkedHashSet<String>());
-                    indegree.put(m.id, 0);
+                    indegree.put(m.id, Integer.valueOf(0));
                 }
             }
             for (String id : active) {
                 ModManifest m = candidates.get(id);
                 for (String dep : m.dependencies.keySet()) {
-                    if (outgoing.containsKey(dep)) {
-                        addEdge(outgoing, indegree, dep, id);
+                    String providerId = resolveProviderId(dep, candidates, providedBy, androidDex);
+                    if (providerId != null && active.contains(providerId) && !providerId.equals(id)) {
+                        addEdge(outgoing, indegree, providerId, id);
                     }
                 }
+                addOptionalEdges(m.recommends, id, candidates, active, providedBy, androidDex, outgoing, indegree);
+                addOptionalEdges(m.suggests, id, candidates, active, providedBy, androidDex, outgoing, indegree);
                 for (String after : m.loadAfter) {
-                    if (outgoing.containsKey(after) && !after.equals(id)) {
+                    if (active.contains(after) && !after.equals(id)) {
                         addEdge(outgoing, indegree, after, id);
                     }
                 }
             }
             for (int i = 0; i < config.order.size(); i++) {
                 String a = config.order.get(i);
-                if (!outgoing.containsKey(a)) {
+                if (!active.contains(a)) {
                     continue;
                 }
                 for (int j = i + 1; j < config.order.size(); j++) {
                     String b = config.order.get(j);
-                    if (outgoing.containsKey(b) && !a.equals(b)) {
-                        addEdge(outgoing, indegree, a, b);
+                    if (!active.contains(b) || a.equals(b)) {
+                        continue;
                     }
+                    addEdge(outgoing, indegree, a, b);
                 }
             }
 
@@ -273,47 +292,51 @@ public final class ModResolver {
                 sorted.add(id);
                 for (String next : outgoing.get(id)) {
                     int d = indegree.get(next) - 1;
-                    indegree.put(next, d);
+                    indegree.put(next, Integer.valueOf(d));
                     if (d == 0) {
                         ready.add(next);
                     }
                 }
             }
             if (sorted.size() != active.size()) {
-                Set<String> remaining = new LinkedHashSet<String>(active);
-                remaining.removeAll(sorted);
+                List<String> remaining = new ArrayList<String>();
+                for (String id : active) {
+                    if (!sorted.contains(id)) {
+                        remaining.add(id);
+                    }
+                }
                 for (String id : remaining) {
                     failed.add(id);
-                    errors.put(id, "dependency/load order cycle (or depends on one)");
+                    errors.put(id, "dependency cycle or blocked by disabled dependency");
                 }
                 continue;
             }
 
-            // 3. Validate code packages: class presence, API classes not bundled, duplicate FQCNs.
+            // 3. Validate code packages, entrypoints, mixins, embedded code and Android constraints.
             claimedClasses.clear();
             boolean codeFailure = false;
             for (String id : sorted) {
                 ModManifest m = candidates.get(id);
-                if (!androidDex && !m.hasCode() && !m.hasEmbeddedCode()) {
+                if (!androidDex && !m.hasCode(false) && !m.hasEmbeddedCode()) {
                     continue;
                 }
                 String codeError = null;
                 if (androidDex) {
-                    if (m.hasCode()) {
+                    if (m.hasCode(true)) {
                         codeError = validateAndroidCodeMod(m, decryptedEntries.get(m.id));
                     }
                     if (codeError == null && m.hasEmbeddedCode()) {
-                        codeError = validateEmbeddedCode(m, androidDex);
+                        codeError = validateEmbeddedCode(m, true);
                     }
                     if (codeError == null) {
-                        codeError = AndroidPermissions.validate(m);
+                        codeError = validateAndroidPermissions(m);
                     }
                 } else {
-                    if (m.hasCode()) {
+                    if (m.hasCode(false)) {
                         codeError = validateCodeMod(m, claimedClasses, decryptedEntries.get(m.id));
                     }
                     if (codeError == null && m.hasEmbeddedCode()) {
-                        codeError = validateEmbeddedCode(m, androidDex);
+                        codeError = validateEmbeddedCode(m, false);
                     }
                 }
                 if (codeError != null) {
@@ -325,6 +348,7 @@ public final class ModResolver {
             if (codeFailure) {
                 continue;
             }
+
             ordered = new ArrayList<ModManifest>();
             for (String id : sorted) {
                 ordered.add(candidates.get(id));
@@ -332,10 +356,8 @@ public final class ModResolver {
             break;
         }
 
-        // Discovery errors and resolution failures, logged once and included in diagnostics.
-        Map<String, String> allErrors = new LinkedHashMap<String, String>(errors);
-        for (Map.Entry<String, String> e : allErrors.entrySet()) {
-            log.error("Mod problem [" + e.getKey() + "]: " + e.getValue());
+        for (Map.Entry<String, String> err : errors.entrySet()) {
+            log.error("Mod '" + err.getKey() + "' disabled: " + err.getValue());
         }
         if (ordered != null) {
             for (ModManifest m : ordered) {
@@ -352,29 +374,128 @@ public final class ModResolver {
                 decryptedEntries, signatureResults);
     }
 
-    private static void addEdge(Map<String, Set<String>> outgoing, Map<String, Integer> indegree, String from, String to) {
-        if (outgoing.get(from).add(to)) {
-            indegree.put(to, indegree.get(to) + 1);
-        }
-    }
-
-    private static boolean gameMatches(ModManifest m, Adapter adapter) {
-        if (m.gameVersions.isEmpty()) {
-            return true;
-        }
-        for (String v : m.gameVersions) {
-            if ("*".equals(v) || adapter.gameVersion.equals(v) || adapter.adapterId.equals(v)) {
-                return true;
+    private static void logOptionalDependencies(String ownerId, String kind, Map<String, List<String>> optional,
+                                                Map<String, ModManifest> candidates, Set<String> failed,
+                                                Map<String, String> providedBy, boolean androidDex, SheepLog log,
+                                                Set<String> warned, boolean warning) {
+        for (Map.Entry<String, List<String>> dep : optional.entrySet()) {
+            Target target = findTarget(dep.getKey(), candidates, failed, providedBy, androidDex);
+            if (target == null) {
+                continue;
             }
-            // Prefix wildcard, e.g. "aoh3-win32-*" matches every adapter of that game line.
-            if (v.endsWith("*")) {
-                String prefix = v.substring(0, v.length() - 1);
-                if (!prefix.isEmpty() && (adapter.gameVersion.startsWith(prefix) || adapter.adapterId.startsWith(prefix))) {
-                    return true;
+            if (target.failed) {
+                if (warned.add(ownerId + "|" + kind + "|" + dep.getKey())) {
+                    log.warn("Optional dependency '" + dep.getKey() + "' for " + ownerId + " is disabled");
+                }
+                continue;
+            }
+            if (!VersionRequirement.matchesAny(target.version, dep.getValue()) && warned.add(ownerId + "|" + kind + "|" + dep.getKey())) {
+                String message = "Optional dependency '" + dep.getKey() + "' version " + target.version
+                        + " does not satisfy " + String.join(" || ", dep.getValue()) + " for " + ownerId;
+                if (warning) {
+                    log.warn(message);
+                } else {
+                    log.info(message);
                 }
             }
         }
-        return false;
+    }
+
+    private static void checkConflicts(String ownerId, String kind, Map<String, List<String>> declared,
+                                       Map<String, ModManifest> candidates, Set<String> failed,
+                                       Map<String, String> providedBy, boolean androidDex,
+                                       Map<String, String> conflictErrors) {
+        for (Map.Entry<String, List<String>> conflict : declared.entrySet()) {
+            Target target = findTarget(conflict.getKey(), candidates, failed, providedBy, androidDex);
+            if (target == null || target.failed) {
+                continue;
+            }
+            if (VersionRequirement.matchesAny(target.version, conflict.getValue())) {
+                conflictErrors.put(ownerId, kind + " with '" + conflict.getKey() + "' version " + target.version
+                        + " (declared " + String.join(" || ", conflict.getValue()) + ")");
+                return;
+            }
+        }
+    }
+
+    private static void addOptionalEdges(Map<String, List<String>> optional, String ownerId,
+                                         Map<String, ModManifest> candidates, Set<String> active,
+                                         Map<String, String> providedBy, boolean androidDex,
+                                         Map<String, Set<String>> outgoing, Map<String, Integer> indegree) {
+        for (Map.Entry<String, List<String>> dep : optional.entrySet()) {
+            String providerId = resolveProviderId(dep.getKey(), candidates, providedBy, androidDex);
+            if (providerId != null && active.contains(providerId) && !providerId.equals(ownerId)) {
+                addEdge(outgoing, indegree, providerId, ownerId);
+            }
+        }
+    }
+
+    private static Map<String, String> buildProvidedBy(Map<String, ModManifest> candidates, Set<String> failed) {
+        Map<String, String> providedBy = new LinkedHashMap<String, String>();
+        for (ModManifest m : candidates.values()) {
+            if (failed.contains(m.id)) {
+                continue;
+            }
+            for (String alias : m.provides) {
+                if (!providedBy.containsKey(alias)) {
+                    providedBy.put(alias, m.id);
+                }
+            }
+        }
+        return providedBy;
+    }
+
+    private static String resolveProviderId(String id, Map<String, ModManifest> candidates,
+                                            Map<String, String> providedBy, boolean androidDex) {
+        if (LOADER_ID.equals(id)) {
+            return LOADER_ID;
+        }
+        if (API_ID.equals(id) && androidDex) {
+            return API_ID;
+        }
+        if (candidates.containsKey(id)) {
+            return id;
+        }
+        return providedBy.get(id);
+    }
+
+    private static Target findTarget(String id, Map<String, ModManifest> candidates, Set<String> failed,
+                                     Map<String, String> providedBy, boolean androidDex) {
+        if (LOADER_ID.equals(id)) {
+            return new Target(LOADER_ID, Adapter.API_VERSION, false, false);
+        }
+        if (API_ID.equals(id) && androidDex) {
+            return new Target(API_ID, Adapter.API_VERSION, false, false);
+        }
+        String providerId = resolveProviderId(id, candidates, providedBy, androidDex);
+        if (providerId == null) {
+            return null;
+        }
+        ModManifest target = candidates.get(providerId);
+        if (target == null) {
+            return null;
+        }
+        return new Target(providerId, target.version, failed.contains(providerId), true);
+    }
+
+    private static final class Target {
+        final String id;
+        final String version;
+        final boolean failed;
+        final boolean mod;
+
+        Target(String id, String version, boolean failed, boolean mod) {
+            this.id = id;
+            this.version = version;
+            this.failed = failed;
+            this.mod = mod;
+        }
+    }
+
+    private static void addEdge(Map<String, Set<String>> outgoing, Map<String, Integer> indegree, String from, String to) {
+        if (outgoing.get(from).add(to)) {
+            indegree.put(to, Integer.valueOf(indegree.get(to).intValue() + 1));
+        }
     }
 
     /**
@@ -386,7 +507,7 @@ public final class ModResolver {
         if (fileName == null) {
             return false;
         }
-        String lower = fileName.toLowerCase(java.util.Locale.ROOT);
+        String lower = fileName.toLowerCase(Locale.ROOT);
         return lower.endsWith(".jar") && lower.lastIndexOf(".jar") == lower.length() - 4;
     }
 
@@ -422,7 +543,7 @@ public final class ModResolver {
                     }
                     String text = new String(Files.readAllBytes(manifestFile), StandardCharsets.UTF_8);
                     ModManifest manifest = ModManifest.parse(child, false, text);
-                    registerCandidate(manifest, fileName, candidateName(manifest), candidates, errors);
+                    registerCandidate(manifest, fileName, candidates, errors);
                 } else if (Files.isRegularFile(child) && isJarModFileName(fileName)) {
                     String text = ModManifest.readModJsonFromJar(child);
                     if (text == null) {
@@ -430,7 +551,7 @@ public final class ModResolver {
                         continue;
                     }
                     ModManifest manifest = ModManifest.parse(child, true, text);
-                    registerCandidate(manifest, fileName, candidateName(manifest), candidates, errors);
+                    registerCandidate(manifest, fileName, candidates, errors);
                 }
             } catch (Exception e) {
                 errors.put(fileName, "invalid mod package: " + e.getMessage());
@@ -438,11 +559,7 @@ public final class ModResolver {
         }
     }
 
-    private static String candidateName(ModManifest manifest) {
-        return manifest.id;
-    }
-
-    private static void registerCandidate(ModManifest manifest, String sourceName, String displayKey,
+    private static void registerCandidate(ModManifest manifest, String sourceName,
                                           Map<String, ModManifest> candidates, Map<String, String> errors) {
         ModManifest existing = candidates.get(manifest.id);
         if (existing != null) {
@@ -457,21 +574,75 @@ public final class ModResolver {
      * {@code check-mod}; returns null when valid or an error message.
      */
     public static String validateStandalone(ModManifest m, Adapter adapter) {
+        if (m == null) {
+            return "missing manifest";
+        }
         if (adapter != null) {
-            if (!SemVer.satisfies(Adapter.API_VERSION, m.loaderApi)) {
-                return "requires loader API " + m.loaderApi + " but loader provides " + Adapter.API_VERSION;
-            }
-            if (!gameMatches(m, adapter)) {
-                return "not compatible with game adapter " + adapter.adapterId + " (mod supports " + m.gameVersions + ")";
+            List<String> loaderRange = m.dependencies.get(LOADER_ID);
+            if (loaderRange != null && !VersionRequirement.matchesAny(Adapter.API_VERSION, loaderRange)) {
+                return "requires loader " + String.join(" || ", loaderRange) + " but loader provides " + Adapter.API_VERSION;
             }
         }
-        if (m.hasCode()) {
-            String codeError = validateCodeMod(m, new HashMap<String, Set<String>>());
+        if (m.hasCode(false)) {
+            String codeError = validateCodeMod(m, new HashMap<String, Set<String>>(), null, false);
             if (codeError != null) {
                 return codeError;
             }
         }
         return validateEmbeddedCode(m, false);
+    }
+
+    private static String prepareNestedJars(ModManifest m, Path sheepHome, boolean androidDex) {
+        if (m.jars.isEmpty()) {
+            return null;
+        }
+        if (androidDex) {
+            return "nested jars are not supported on Android (ART requires DEX); merge them with pack-mod";
+        }
+        if (m.hasEncryptedArchive()) {
+            return "encrypted mods do not support nested jars (sheep-crypt-v1)";
+        }
+        for (String rel : m.jars) {
+            try {
+                if (!m.archive) {
+                    Path root = m.source.toAbsolutePath().normalize();
+                    Path jar = root.resolve(rel).normalize();
+                    if (!jar.startsWith(root) || !Files.isRegularFile(jar)) {
+                        return "nested jar not found: " + rel;
+                    }
+                    m.addCodeJar(jar);
+                } else {
+                    try (ZipFile zip = new ZipFile(m.source.toFile())) {
+                        ZipEntry entry = zip.getEntry(rel);
+                        if (entry == null || entry.isDirectory()) {
+                            return "nested jar not found in package: " + rel;
+                        }
+                        byte[] bytes;
+                        try (InputStream in = zip.getInputStream(entry)) {
+                            bytes = readAll(in);
+                        }
+                        Path cacheDir = sheepHome.resolve(".sheep").resolve("cache").resolve("nested").resolve(m.id);
+                        Files.createDirectories(cacheDir);
+                        String base = new File(rel).getName();
+                        Path target = cacheDir.resolve(Hashes.sha256Hex(bytes).substring(0, 16) + "-" + base);
+                        if (!Files.isRegularFile(target)) {
+                            Path temp = target.resolveSibling(target.getFileName().toString() + ".tmp");
+                            Files.write(temp, bytes);
+                            try {
+                                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+                            } catch (IOException e) {
+                                Files.deleteIfExists(temp);
+                                throw e;
+                            }
+                        }
+                        m.addCodeJar(target);
+                    }
+                }
+            } catch (IOException e) {
+                return "unable to read nested jar " + rel + ": " + e.getMessage();
+            }
+        }
+        return null;
     }
 
     /** Validates the explicit opt-in embeddedCode capability for the current platform. */
@@ -559,85 +730,28 @@ public final class ModResolver {
         return trimmed;
     }
 
-    /** Android validation: code mods must ship classes*.dex jars; Mixin/ASM is unavailable on ART. */
-    private static String validateAndroidCodeMod(ModManifest m) {
-        return validateAndroidCodeMod(m, null);
-    }
-
-    private static String validateAndroidCodeMod(ModManifest m, Map<String, byte[]> decryptedEntries) {
-        if (!m.mixins.isEmpty()) {
-            return "Mixin configs are not supported on Android (ART); remove \"mixins\" from mod.json";
-        }
-        if (decryptedEntries != null) {
-            boolean anyDex = false;
-            String firstClass = null;
-            for (String name : decryptedEntries.keySet()) {
-                if (name.endsWith(".class") && !name.startsWith("META-INF/")) {
-                    if (firstClass == null) {
-                        firstClass = name;
-                    }
-                }
-                if (name.equals("classes.dex") || (name.startsWith("classes") && name.endsWith(".dex") && name.length() > "classes.dex".length())) {
-                    anyDex = true;
-                }
-            }
-            if (m.hasEntrypoint() && !anyDex) {
-                return firstClass != null
-                        ? "contains JVM bytecode (" + firstClass + "); build an Android DEX mod with 'sheep mobile pack-mod'"
-                        : "decrypted archive has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
-            }
-            return null;
-        }
-        if (m.codeJars.isEmpty()) {
-            return "code mod has no code jar";
-        }
-        boolean anyDex = false;
-        for (Path jar : m.codeJars) {
-            try (ZipFile zip = new ZipFile(jar.toFile())) {
-                Enumeration<? extends ZipEntry> entries = zip.entries();
-                boolean jarDex = false;
-                while (entries.hasMoreElements()) {
-                    ZipEntry entry = entries.nextElement();
-                    if (entry.isDirectory()) {
-                        continue;
-                    }
-                    String name = entry.getName();
-                    if (name.endsWith(".class")) {
-                        return "contains JVM bytecode (" + name + "); build an Android DEX mod with 'sheep mobile pack-mod'";
-                    }
-                    if (name.equals("classes.dex") || (name.startsWith("classes") && name.endsWith(".dex") && name.length() > "classes.dex".length())) {
-                        jarDex = true;
-                    }
-                }
-                if (m.hasEntrypoint() && !jarDex) {
-                    return "code jar " + jar.getFileName() + " has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
-                }
-                anyDex |= jarDex;
-            } catch (IOException e) {
-                return "unable to read code jar " + jar.getFileName() + ": " + e.getMessage();
-            }
-        }
-        if (m.hasEntrypoint() && !anyDex) {
-            return "code mod has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
-        }
-        return null;
-    }
-
     private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses) {
-        return validateCodeMod(m, claimedClasses, null);
+        return validateCodeMod(m, claimedClasses, null, false);
     }
 
     private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses,
                                           Map<String, byte[]> decryptedEntries) {
+        return validateCodeMod(m, claimedClasses, decryptedEntries, false);
+    }
+
+    private static String validateCodeMod(ModManifest m, Map<String, Set<String>> claimedClasses,
+                                          Map<String, byte[]> decryptedEntries, boolean androidDex) {
         if (decryptedEntries == null && m.codeJars.isEmpty()) {
-            return "code mod has no code jars (expected a jar mod or lib/*.jar for folder mods)";
+            return "code mod has no code jars (expected a jar mod, lib/*.jar, or jars[] for folder mods)";
         }
         Set<String> classes = new LinkedHashSet<String>();
         Set<String> entriesSeen = new HashSet<String>();
-        boolean mainFound = false;
-        String mainPath = m.mainClass == null ? null : m.mainClass.replace('.', '/') + ".class";
-        if (m.mainClass != null && (m.mainClass.matches(".*[;\\[\\s].*") || m.mainClass.startsWith(".") || m.mainClass.endsWith("."))) {
-            return "invalid entrypoint class name '" + m.mainClass + "'";
+        List<String> entryClasses = m.entrypointClasses(androidDex);
+        Set<String> foundEntrypoints = new HashSet<String>();
+        for (String cls : entryClasses) {
+            if (cls == null || cls.matches(".*[;\\[\\s].*") || cls.startsWith(".") || cls.endsWith(".")) {
+                return "invalid entrypoint class name '" + cls + "'";
+            }
         }
         if (decryptedEntries != null) {
             for (String name : decryptedEntries.keySet()) {
@@ -655,8 +769,8 @@ public final class ModResolver {
                     return "must not bundle sheep-api classes (" + name + "); depend on mod 'sheep.api' instead";
                 }
                 String fqcn = name.substring(0, name.length() - ".class".length()).replace('/', '.');
-                if (mainPath != null && mainPath.equals(name)) {
-                    mainFound = true;
+                if (entryClasses.contains(fqcn)) {
+                    foundEntrypoints.add(fqcn);
                 }
                 if (!classes.add(fqcn)) {
                     return "duplicate class inside its own code jars: " + fqcn;
@@ -690,8 +804,8 @@ public final class ModResolver {
                             return "must not bundle sheep-api classes (" + name + "); depend on mod 'sheep.api' instead";
                         }
                         String fqcn = name.substring(0, name.length() - ".class".length()).replace('/', '.');
-                        if (mainPath != null && mainPath.equals(name)) {
-                            mainFound = true;
+                        if (entryClasses.contains(fqcn)) {
+                            foundEntrypoints.add(fqcn);
                         }
                         if (!classes.add(fqcn)) {
                             return "duplicate class inside its own code jars: " + fqcn;
@@ -706,11 +820,13 @@ public final class ModResolver {
                 }
             }
         }
-        if (m.hasEntrypoint() && !mainFound) {
-            return "entrypoint class " + m.mainClass + " was not found in its "
-                    + (decryptedEntries != null ? "decrypted archive" : "code jars");
+        for (String cls : entryClasses) {
+            if (!foundEntrypoints.contains(cls)) {
+                return "entrypoint class " + cls + " was not found in its "
+                        + (decryptedEntries != null ? "decrypted archive" : "code jars");
+            }
         }
-        for (String cfg : m.mixins) {
+        for (String cfg : m.activeMixins(androidDex)) {
             if (!entriesSeen.contains(cfg)) {
                 return "mixin config '" + cfg + "' was not found at the root of its code jars";
             }
@@ -724,5 +840,89 @@ public final class ModResolver {
             owners.add(m.id);
         }
         return null;
+    }
+
+    /** Android validation: code mods must ship classes*.dex jars; Mixin/ASM is unavailable on ART. */
+    private static String validateAndroidCodeMod(ModManifest m, Map<String, byte[]> decryptedEntries) {
+        if (!m.activeMixins(true).isEmpty()) {
+            return "Mixin configs are not supported on Android (ART); remove \"mixins\" from mod.json";
+        }
+        List<String> entryClasses = m.entrypointClasses(true);
+        if (decryptedEntries != null) {
+            boolean anyDex = false;
+            String firstClass = null;
+            for (String name : decryptedEntries.keySet()) {
+                if (name.endsWith(".class") && !name.startsWith("META-INF/")) {
+                    if (firstClass == null) {
+                        firstClass = name;
+                    }
+                }
+                if (name.equals("classes.dex") || (name.startsWith("classes") && name.endsWith(".dex") && name.length() > "classes.dex".length())) {
+                    anyDex = true;
+                }
+            }
+            if (!entryClasses.isEmpty() && !anyDex) {
+                return firstClass != null
+                        ? "contains JVM bytecode (" + firstClass + "); build an Android DEX mod with 'sheep mobile pack-mod'"
+                        : "decrypted archive has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
+            }
+            return null;
+        }
+        if (m.codeJars.isEmpty()) {
+            return "code mod has no code jar";
+        }
+        boolean anyDex = false;
+        for (Path jar : m.codeJars) {
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                Enumeration<? extends ZipEntry> entries = zip.entries();
+                boolean jarDex = false;
+                while (entries.hasMoreElements()) {
+                    ZipEntry entry = entries.nextElement();
+                    if (entry.isDirectory()) {
+                        continue;
+                    }
+                    String name = entry.getName();
+                    if (name.endsWith(".class")) {
+                        return "contains JVM bytecode (" + name + "); build an Android DEX mod with 'sheep mobile pack-mod'";
+                    }
+                    if (name.equals("classes.dex") || (name.startsWith("classes") && name.endsWith(".dex") && name.length() > "classes.dex".length())) {
+                        jarDex = true;
+                    }
+                }
+                if (!entryClasses.isEmpty() && !jarDex) {
+                    return "code jar " + jar.getFileName() + " has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
+                }
+                anyDex |= jarDex;
+            } catch (IOException e) {
+                return "unable to read code jar " + jar.getFileName() + ": " + e.getMessage();
+            }
+        }
+        if (!entryClasses.isEmpty() && !anyDex) {
+            return "code mod has no classes.dex; build an Android DEX mod with 'sheep mobile pack-mod'";
+        }
+        return null;
+    }
+
+    private static String validateAndroidPermissions(ModManifest m) {
+        try {
+            Class<?> cls = Class.forName("sheep.loader.mod.AndroidPermissions");
+            java.lang.reflect.Method method = cls.getMethod("validate", ModManifest.class);
+            Object result = method.invoke(null, m);
+            return result instanceof String ? (String) result : null;
+        } catch (ClassNotFoundException e) {
+            return null;
+        } catch (Throwable t) {
+            return "unable to validate Android permissions: " + t.getMessage();
+        }
+    }
+
+    private static byte[] readAll(InputStream in) throws IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        byte[] buffer = new byte[8192];
+        int read;
+        while ((read = in.read(buffer)) != -1) {
+            out.write(buffer, 0, read);
+        }
+        return out.toByteArray();
     }
 }

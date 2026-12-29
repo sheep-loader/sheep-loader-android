@@ -1,4 +1,4 @@
-# Sheep 声明式规则（JSON，0.9.4）
+# Sheep 声明式规则（JSON，0.9.5）
 
 不想写 Java 或 JavaScript 也可以用 JSON 规则做玩法修改：规则 mod 是普通数据 mod，在 `mod.json` 中声明 `rules`，`sheep-api` 复用事件总线，在 `LoaderReadyEvent` 之前注册监听器。
 
@@ -8,17 +8,23 @@
 
 ```json
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "example.my_rules",
   "version": "1.0.0",
-  "loaderApi": ">=0.9.0, <2.0.0",
-  "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
-  "rules": ["rules/main.json"]
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.0, <2.0.0",
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "custom": {
+    "sheep": {
+      "rules": ["rules/main.json"]
+    }
+  }
 }
 ```
 
-- `rules`（或 `ruleFiles`）为规则文件数组或单个字符串；路径相对 mod 根目录，拒绝绝对路径与 `..`。
+- `custom.sheep.rules` 为规则文件数组或单个字符串；路径相对 mod 根目录，拒绝绝对路径与 `..`（旧 schema 2 顶层 `rules`/`ruleFiles` 不再支持）。
 - 规则文件与脚本文件一样不会成为 overlay 目标；建议放在 `rules/` 下。
 - 规则按 mod 加载顺序依次加载；单个规则/动作异常只记录 `[rules:<mod>:<file>]` 日志，不影响其他规则与 mod。
 

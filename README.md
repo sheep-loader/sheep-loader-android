@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.4**）。
+《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.5**）。
 
 本仓库同时包含两部分：
 
@@ -15,12 +15,12 @@
 - **Android Mod 目录**：`/storage/emulated/0/sheep-mod/`
 - **PC Mod 目录**：`sheep-mod/`
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
-- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.4 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，详细记录见 [docs/TESTING.md](docs/TESTING.md)。
+- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.5 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
 - **手机端改包**：`info` 检查 APK 兼容性（PairIP、33 个 Hook 目标），`patch` 注入 DEX 运行时与 Hook 包装并做 v2 重签名，`pack-mod` 把 JVM 代码 Mod 转为 DEX jar；提供独立 Swing GUI（无参数或 `gui`）与 `sheep-manager` 的“手机端”页签。
-- **手机运行时共享基线**：数据/JSON 补丁/语言覆盖、声明式 JSON 规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep-api`；代码 Mod 以 DEX 加载。
+- **手机运行时共享基线**：Fabric 风格 `schemaVersion: 3` Mod 清单（`environment: "android"` / `"*"`、`custom.sheep`）、数据/JSON 补丁/语言覆盖、声明式规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep.api` 依赖；代码 Mod 以 DEX 加载，嵌套 JAR 需 `pack-mod` 合并。
 - **PC 基线能力**：Mixin/ASM 字节码（22 个目标类 / 67 条 Hook）、Nashorn JavaScript 脚本、Scene2D UI 与原版菜单桥接、Mod Manager（F10）、安装/回滚/诊断/签名/更新检查。
 - **平台限制**：手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本、ASM 原生按钮注入；启用 PairIP 的官方 APK 会被拒绝（不绕过 Google 许可）。完整矩阵见 [docs/PLATFORMS.md](docs/PLATFORMS.md)。
 
@@ -138,7 +138,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
   java -jar sheep-installer.jar report --game-dir "<游戏目录>" --output sheep-report.zip
   ```
 
-- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `904`），数值更大即视为更新版本。
+- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `905`），数值更大即视为更新版本。
 
 完整命令行、更新源、回滚、便携启动、Mod 安装/签名与故障排查见 [docs/USAGE.md](docs/USAGE.md)。
 
@@ -153,8 +153,8 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 实现范围、架构、PC/Android 平台边界、已知限制 |
 | [docs/BUILDING.md](docs/BUILDING.md) | 从源码构建、模块、Android SDK/DEX、`runtime-libs/`、发布包校验 |
 | [docs/API.md](docs/API.md) / [docs/API_COOKBOOK.md](docs/API_COOKBOOK.md) | API 参考 / 常见代码示例 |
-| [docs/API_STABILITY.md](docs/API_STABILITY.md) | API 冻结声明、0.9.0+/1.0+ 兼容 `loaderApi` 写法与迁移 |
-| [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md) | Mod 目录/JAR、`mod.json`、依赖与排序 |
+| [docs/API_STABILITY.md](docs/API_STABILITY.md) | API 冻结声明、`schemaVersion: 3` 与 `depends` 兼容写法、迁移对照 |
+| [docs/MOD_FORMAT.md](docs/MOD_FORMAT.md) | Mod 目录/JAR、`schemaVersion: 3` 的 `mod.json`、依赖/别名/冲突、Android 权限与排序 |
 | [docs/PATCH_FORMAT.md](docs/PATCH_FORMAT.md) | 数据覆盖与 JSON 补丁 |
 | [docs/LANGUAGE_FORMAT.md](docs/LANGUAGE_FORMAT.md) | 语言覆盖格式 |
 | [docs/RULES.md](docs/RULES.md) / [docs/SCRIPTING.md](docs/SCRIPTING.md) | 声明式规则 / JavaScript 脚本 Mod（PC） |

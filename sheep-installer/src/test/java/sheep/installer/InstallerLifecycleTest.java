@@ -71,7 +71,7 @@ class InstallerLifecycleTest {
         assertTrue(Files.isRegularFile(dotSheep.resolve("manifest.sha256")));
 
         write(sheepHome.resolve("config.json"), "{\"disabled\":[\"user.mod\"]}");
-        write(sheepHome.resolve("user-mod/mod.json"), "{\"id\":\"user.mod\",\"version\":\"1.0.0\"}");
+        write(sheepHome.resolve("user-mod/mod.json"), "{\"schemaVersion\":3,\"id\":\"user.mod\",\"version\":\"1.0.0\"}");
         write(sheepHome.resolve("user-mod/game/Test.txt"), "user-content");
 
         // Second install must back up the previous loader, preserve mods/config, and update state.

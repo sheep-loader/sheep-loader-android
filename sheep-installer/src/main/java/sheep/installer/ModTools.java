@@ -78,21 +78,23 @@ final class ModTools {
         }
         Files.createDirectories(target);
         Map<String, Object> manifest = new LinkedHashMap<String, Object>();
-        manifest.put("schema", Long.valueOf(2));
+        manifest.put("schemaVersion", Long.valueOf(3));
         manifest.put("id", id);
         manifest.put("name", id);
         manifest.put("version", "1.0.0");
-        manifest.put("loaderApi", "^" + InstallerMain.LOADER_VERSION);
-        manifest.put("game", Arrays.asList("aoh3-win32-*"));
+        manifest.put("environment", "mixin".equals(type) ? "pc" : "*");
+        Map<String, Object> deps = new LinkedHashMap<String, Object>();
+        deps.put("sheeploader", ">=0.9.0, <2.0.0");
         if (!"mixin".equals(type)) {
-            Map<String, Object> deps = new LinkedHashMap<String, Object>();
-            deps.put("sheep.api", "^" + InstallerMain.LOADER_VERSION);
-            manifest.put("dependencies", deps);
+            deps.put("sheep.api", ">=0.9.0, <2.0.0");
         }
+        manifest.put("depends", deps);
+        Map<String, Object> sheepCustom = new LinkedHashMap<String, Object>();
         String javaPackage = "sheepmod." + id.replace('.', '_').replace('-', '_');
         String simple = "Main" + type.substring(0, 1).toUpperCase(Locale.ROOT) + type.substring(1);
         if ("script".equals(type)) {
-            manifest.put("scripts", Arrays.asList("scripts/main.js"));
+            sheepCustom.put("scripts", Arrays.asList("scripts/main.js"));
+            manifest.put("custom", singletonMap("sheep", sheepCustom));
             Files.write(target.resolve("mod.json"), Json.stringify(manifest, true).getBytes(StandardCharsets.UTF_8));
             Files.createDirectories(target.resolve("scripts"));
             Files.write(target.resolve("scripts").resolve("main.js"),
@@ -109,13 +111,16 @@ final class ModTools {
                     "Add JSON patches named patches/<game-relative-path>.patch.json (see docs/PATCH_FORMAT.md).\n"
                             .getBytes(StandardCharsets.UTF_8));
         } else if ("code".equals(type)) {
-            manifest.put("entrypoints", singletonMap("main", javaPackage + "." + simple));
+            manifest.put("entrypoints", singletonMap("main", Arrays.asList(javaPackage + "." + simple)));
             Files.write(target.resolve("mod.json"), Json.stringify(manifest, true).getBytes(StandardCharsets.UTF_8));
             writeJavaMod(target, javaPackage, simple, false, null);
             writePom(target, id, "sheep-api", false);
         } else { // mixin
             String mixinConfig = id.replace('.', '_') + ".mixins.json";
-            manifest.put("mixins", Arrays.asList(mixinConfig));
+            Map<String, Object> mixinEntry = new LinkedHashMap<String, Object>();
+            mixinEntry.put("config", mixinConfig);
+            mixinEntry.put("environment", "pc");
+            manifest.put("mixins", Arrays.asList(mixinEntry));
             Files.write(target.resolve("mod.json"), Json.stringify(manifest, true).getBytes(StandardCharsets.UTF_8));
             String mixinClass = simple + "Mixin";
             Map<String, Object> cfg = new LinkedHashMap<String, Object>();

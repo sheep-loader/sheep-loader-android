@@ -36,11 +36,14 @@ def read_api_version():
 API_VERSION = read_api_version()
 
 FEATURE_MATRIX = [
+    ("Mod 格式（schemaVersion: 3）", "ok", "ok", "Fabric 风格顶层字段与 custom.sheep；旧 schema: 2 硬切拒绝"),
+    ("平台筛选（environment）", "ok", "ok", "\"*\" / \"pc\" / \"android\"；不再按游戏构建版本过滤（适配器仅用于 Hook 选择）"),
     ("数据 Mod / JSON 补丁 / 语言覆盖", "ok", "ok", "共享 sheep-core overlay 与语言合并管线"),
-    ("声明式 JSON 规则（rules）", "ok", "ok", "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"),
-    ("Java API 代码 Mod", "ok", "ok", "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载"),
-    ("JavaScript 脚本 Mod（scripts / scriptSandbox）", "ok", "no", "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"),
-    ("Mixin / ASM 任意字节码注入", "ok", "no", "PC 端 Agent + Mixin；ART 不支持运行时类转换"),
+    ("声明式 JSON 规则（custom.sheep.rules）", "ok", "ok", "手机端仅对已接入 Hook 触发的事件生效；cancel 仅部分事件可用"),
+    ("Java API 代码 Mod", "ok", "ok", "Android 用 pack-mod 转 DEX jar 后由 InMemoryDexClassLoader 加载；支持 entrypoints.main + 平台键"),
+    ("嵌套 JAR（jars）", "ok", "no", "PC 目录 Mod 用相对路径、JAR Mod 提取到 .sheep/cache/nested/<modId>；Android 拒绝嵌套 JAR，需 pack-mod 合并"),
+    ("JavaScript 脚本 Mod（custom.sheep.scripts / scriptSandbox）", "ok", "no", "Nashorn / JRE 8，仅桌面 JVM；手机端记录错误并跳过脚本"),
+    ("Mixin / ASM 任意字节码注入", "ok", "no", "PC 端 Agent + Mixin；ART 不支持运行时类转换，Android 遇到生效 Mixin 配置会拒绝该 Mod"),
     ("ASM 原生按钮注入（NativeUi.addButton）", "ok", "no", "仅桌面可用；手机端可用共享 Scene2D Ui API"),
     ("Scene2D 自定义 UI（overlay / screen / 设置页）", "ok", "ok", "共享 sheep-api；手机端渲染与输入已纳入长时间实机验证"),
     ("原生 UI 桥接 / Mod Manager 面板", "ok", "ok", "共享 API；手机端原生 View/菜单映射已纳入长时间实机验证"),
@@ -50,7 +53,7 @@ FEATURE_MATRIX = [
     ("脚本热重载 reloadScripts()", "ok", "no", "依赖 Nashorn；手机端脚本不可用"),
     ("规则热重载 reloadRules()", "ok", "ok", "共享 RuleEngine，PC/Android 可用"),
     ("内置自测 runSelfTest()", "ok", "ok", "共享 SelfTest 并写 selftest-report.json；已纳入长时间实机验证"),
-    ("依赖内置 sheep.api", "ok", "ok", "Android 自动满足 dependencies.sheep.api，无需 sheep-api.jar"),
+    ("依赖内置 sheep.api", "ok", "ok", "Android 自动满足 depends.sheep.api（虚拟内置 API）；PC 使用实际 sheep-api.jar"),
     ("PC / Android 实机验收", "ok", "ok", "作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录）"),
 ]
 
@@ -445,7 +448,7 @@ UI_API = [
     ("NativeUi", "addButton(ScreenId, id, label, x, y, w, h, onClick) / removeButton(id)", "Registration", "持久注入原生按钮（ASM 生成 Button 子类）", "pc"),
     ("NativeMenu", "unwrap/isVisible/setVisible/size/element/elements/set/add/remove/clear", "混合", "原版菜单操作（建议通过 NativeUi.enqueue）", "both"),
     ("NativeElement", "wrap/type/x/y/width/height/setPosition/setSize/visible/clickable/text/setText/click/rightClick/rawField/setRawField", "混合", "原版 UI 元素读取与修改", "both"),
-    ("ScriptRuntime", 'mod.json: "scripts": ["main.js"], "scriptSandbox": true', "—", "JavaScript 脚本 mod（Nashorn，PC JVM；手机端不支持）", "pc"),
+    ("ScriptRuntime", 'mod.json: custom.sheep.scripts = ["scripts/main.js"], scriptSandbox: true', "—", "JavaScript 脚本 mod（Nashorn，PC JVM；手机端不支持）", "pc"),
 ]
 
 MOBILE_HOOKS = [
@@ -764,7 +767,7 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
 
 # 3) JVM 代码 mod 转 DEX jar
 java -jar sheep-mobile-patcher.jar pack-mod my-mod.jar -o my-code-mod.jar'''
-    js_snippet = '''// mod.json: "scripts": ["scripts/main.js"]（路径相对 mod 根目录）
+    js_snippet = '''// mod.json: custom.sheep.scripts = ["scripts/main.js"]（路径相对 mod 根目录）
 Sheep.on("warDeclare", function (e) {
     var p = Sheep.playerCivilization();
     if (p !== null && e.attackerCivId() === p.id()) {
@@ -1097,7 +1100,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
 
   <section class="section" id="quickstart">
     <div class="section-head"><h2>快速开始</h2></div>
-    <p class="section-desc">给其他开发者的三种最常见接入方式。示例只作接口演示；实际 mod 需要 <code>mod.json</code>（<code>loaderApi: ">=0.9.0, <2.0.0"</code>，<code>game</code> 声明对应平台）。</p>
+    <p class="section-desc">给其他开发者的常见接入方式。示例只作接口演示；实际 mod 需要 <code>mod.json</code>（<code>schemaVersion: 3</code>、<code>depends.sheeploader: ">=0.9.0, <2.0.0"</code>、<code>environment</code> 声明平台，sheep 专属字段放在 <code>custom.sheep</code>）。</p>
     <div class="quick-grid">__DEVELOPER_CARDS__</div>
     <div class="code-grid">
       <div class="code-card">
@@ -1150,9 +1153,9 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
   </section>
 
   <section class="section" id="rules">
-    <div class="section-head"><h2>声明式规则</h2><span class="anchor">mod.json → "rules": ["rules/main.json"]</span></div>
+    <div class="section-head"><h2>声明式规则</h2><span class="anchor">mod.json → custom.sheep.rules = ["rules/main.json"]</span></div>
     <p class="section-desc">不想写 Java/JS 也能改玩法：规则 mod 是普通数据 mod，<code>RuleEngine</code> 复用事件总线，在 <code>LoaderReadyEvent</code> 前注册监听器。<code>rules/</code> 不计入 overlay；单个规则或动作异常只记录 <code>[rules:mod:file]</code> 日志。</p>
-    <div class="note"><b>mod.json 示例：</b> <code>"rules": ["rules/main.json"]</code>；<code>on</code> 使用上方事件表中的事件名；动作参数支持 <code>$player</code>、<code>$event.&lt;getter&gt;</code> 与文本中的 <code>{event.&lt;getter&gt;}</code> 占位符。手机端共享基线支持 JSON 规则（PC/Android 均可），但手机端不支持 Nashorn JS 脚本；<code>cancel</code> 仅对已接入的可取消事件生效。</div>
+    <div class="note"><b>mod.json 示例：</b> <code>"custom": {"sheep": {"rules": ["rules/main.json"]}}</code>；<code>on</code> 使用上方事件表中的事件名；动作参数支持 <code>$player</code>、<code>$event.&lt;getter&gt;</code> 与文本中的 <code>{event.&lt;getter&gt;}</code> 占位符。手机端共享基线支持 JSON 规则（PC/Android 均可），但手机端不支持 Nashorn JS 脚本；<code>cancel</code> 仅对已接入的可取消事件生效。</div>
     <h3 class="subhead">规则文件字段</h3>
     __RULE_FIELDS_TABLE__
     <h3 class="subhead">when 条件操作符</h3>
@@ -1199,7 +1202,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <ul>
           <li>ASM Hook + Mixin 运行时注入，不修改原版 <code>aoh3.exe</code>/<code>game.jar</code></li>
           <li>__HOOK_COUNT__ 条核心 Hook / __CLASS_COUNT__ 个目标类；事件、Actions、UI、内容查询完整</li>
-          <li>JavaScript 脚本 mod（Nashorn）与 <code>scriptSandbox</code> 沙箱</li>
+          <li>JavaScript 脚本 mod（Nashorn）与 <code>custom.sheep.scriptSandbox</code> 沙箱</li>
           <li>原生按钮注入（ASM 生成 Button 子类）</li>
           <li>JSON 规则、overlay 热重载、SelfTest、诊断/签名/分发工具</li>
         </ul>
@@ -1208,9 +1211,9 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <h3>Android 端（共享基线 + 限制）</h3>
         <ul>
           <li>一次性 APK 注入 + 运行时 DEX；公共目录 mod 动态加载（数据/规则/DEX jar）</li>
-          <li>内置 <code>sheep.api</code> 自动满足 <code>"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}</code></li>
+          <li>内置 <code>sheep.api</code> 自动满足 <code>"depends": {"sheep.api": ">=0.9.0, <2.0.0"}</code></li>
           <li>支持 JSON 规则、SelfTest、<code>reloadData</code> overlay 热重载、<code>readResource</code></li>
-          <li>不支持：Mixin/ASM 字节码 mod、Nashorn 脚本、ASM 原生按钮注入</li>
+          <li>不支持：生效 Mixin/ASM 字节码 mod、嵌套 JAR（需 pack-mod）、Nashorn 脚本、ASM 原生按钮注入</li>
           <li>固定 __MOBILE_COUNT__ 个 Hook 包装点；可取消事件/完整 67 Hook 尚未全部接入，新增 Hook 需重打 APK</li>
         </ul>
       </div>
@@ -1218,7 +1221,7 @@ code.desc-code { color: #475569; background: #f8fafc; border: 1px solid var(--li
         <h3>开发与验证提示</h3>
         <ul>
           <li>Java mod 编译依赖 <code>sheep-api</code>（手机端用 <code>sheep-cli mobile pack-mod</code> 转 DEX jar）</li>
-          <li><code>mod.json</code> 的 <code>game</code> 写 <code>aoh3-win32-*</code>（PC）或 <code>aoh3-android-*</code>（手机）</li>
+          <li><code>mod.json</code> 使用 <code>schemaVersion: 3</code> 与 <code>environment</code>：<code>"pc"</code> / <code>"android"</code> / <code>"*"</code></li>
           <li>规则/脚本/代码 mod 仅影响加载后的运行时；原版文件始终只读</li>
           <li>实机/真机交互尚未全部验收，验证清单见仓库 <code>docs/TESTING.md</code></li>
         </ul>

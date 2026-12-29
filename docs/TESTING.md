@@ -52,14 +52,26 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
 - [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
-- [ ] `version` / `status` 显示 `versionCode 904`；`state.json` 含 `"versionCode": 904`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 905`；`state.json` 含 `"versionCode": 905`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
 - [ ] `install-mod <local jar/folder>` 成功放入 `sheep-mod/` 且 `doctor` 可见；sha256 不匹配时拒绝；`registry-install` 配合本地 `registry-index.json` 成功；`import-workshop` 在存在 Steam Workshop 目录时正确识别 sheep 格式与官方 mod.txt 格式。
 - [ ] 声明式规则：从源码复制/构建 `examples/example-rules-mod/` 到 `sheep-mod/`，启动日志含 `[rules:sheep.example.rules:rules/main.json] loaded 2 rule(s)`；`turnStart` 日志出现。
-- [ ] 脚本沙箱：脚本 mod 声明 `"scriptSandbox": true` 时 `Java.type('java.io.File')` 被拦截，`Sheep` 门面与白名单类可用；未声明时行为不变。
+- [ ] 脚本沙箱：脚本 mod 在 `custom.sheep` 中声明 `"scriptSandbox": true` 时 `Java.type('java.io.File')` 被拦截，`Sheep` 门面与白名单类可用；未声明时行为不变。
 - [ ] 无效 JSON 覆盖结果（例如 full-file 覆盖一个 `.json` 为非法内容）时 `preflight` 报 `invalid JSON overlay result`。
+
+## 2.7 0.9.5 schemaVersion 3 与 Gauntlet 修复预检
+
+- [ ] `check-mod` 对旧 `schema: 2` 清单给出 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3`；旧 `loaderApi`/`game`/`dependencies` 清单无法加载。
+- [ ] 新格式示例（`schemaVersion: 3`、`environment`、`depends`、`custom.sheep`）通过 `check-mod` 与加载；示例 Mod、gauntlet 清单全部已迁移。
+- [ ] `depends` 字符串/数组 OR、空格/逗号 AND、`provides` 别名、`recommends`/`suggests` 仅日志/排序、`breaks`/`conflicts` 命中时禁用声明方；非法版本范围只禁用对应 Mod 而不拖垮解析。
+- [ ] `entrypoints` 支持字符串与数组/对象写法，并按 `main` + 当前平台键执行多个入口；`mixins` 对象按 `environment` 生效。
+- [ ] PC 目录 Mod 的 `jars` 相对路径与 JAR Mod 的 `jars` 提取到 `sheep-mod/.sheep/cache/nested/<modId>/` 并加入类加载；`check-mod` 对嵌套 JAR 同样校验入口/类。
+- [ ] PC 启动时所有已启用 Mod/上下文先注册再执行 `onLoad`，`sheep.api` 首次初始化即可发现并加载后续 Mod 的规则与脚本；入口初始化失败会移除该 Mod 及依赖者，其他 Mod 继续。
+- [ ] `LoaderContext.readResource("/...")`、`ResourceManager`、`SheepApi.config(modId, "../x.json")`、`ModConfig.load(dir, "/tmp/x.json")` 均抛 `IllegalArgumentException`。
+- [ ] 脚本监听器抛异常后日志记录 `disabled after listener error`，`ScriptRuntime.loadedScripts()` 不再包含该脚本且 active 减少。
+- [ ] gauntlet 用例 `manifest.semver.invalid_range`、`resource.read.leading_slash`、`config.filename_traversal`、`script.listener_error_disable_contract`、`rules.manifest_loaded` 均 PASS（Android 另含 `android.resource.leading_slash` PASS）。
 
 ## 3. PC 实机 smoke test（每个构建）
 
@@ -124,9 +136,9 @@ python3 scripts/generate-api-html.py --check
 - [ ] `patch <apk> -o <out.apk>` 成功；`apksigner verify` 通过（v2）；`zipalign -c` 通过；`classes2.dex` 与 `META-INF/sheep-mobile.json` 存在；`info` 对输出识别 `already patched: true`。
 - [ ] 真机卸载旧版 → 安装输出 APK → 授予“所有文件访问”权限。
 - [ ] 把数据 mod（从源码仓库 `examples/example-mobile-data-mod/` 复制）和 DEX 代码 mod（`pack-mod` 输出）放入 `/storage/emulated/0/sheep-mod/`，启动游戏确认 mod 生效；日志写入 `.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
-- [ ] 共享 0.9.4 基线：mod 声明 `"dependencies": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载（旧的 `^0.9.0` 仍兼容）；声明式规则（`rules`）触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
-- [ ] 脚本 mod（`scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；Mixin/ASM 带 `mixins` 的 mod 被拒绝并给出原因。
-- [ ] 手机端 0.9.4 UI 回归：自定义 UI 中文标签正常显示而非方块，按钮/背景可点击；Android 上不出现桌面“分辨率与屏幕分辨率不符”弹窗（`[sheep-ui]` 日志应有 `resolution check: android ... mismatch=false`）。
+- [ ] 共享 0.9.5 基线：mod 声明 `schemaVersion: 3`、`environment: "android"` 与 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载；`custom.sheep.rules` 触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。
+- [ ] 脚本 mod（`custom.sheep.scripts`）在手机端不会被加载，只记录错误并跳过，不崩溃；带生效 `mixins` 的 mod 被拒绝并给出原因；带 `jars` 嵌套 JAR 的 mod 被拒绝并提示 `pack-mod`。
+- [ ] 手机端 0.9.5 UI 回归：自定义 UI 中文标签正常显示而非方块，按钮/背景可点击；Android 上不出现桌面“分辨率与屏幕分辨率不符”弹窗（`[sheep-ui]` 日志应有 `resolution check: android ... mismatch=false`）。
 - [ ] 在未授予权限/目录不存在/空目录时应用不崩溃，并给出可读提示。
 - [ ] 手机端工具签名密钥（默认 `~/.sheep/mobile/keystore.p12` + `keystore.properties`）在升级打包后保持不变，可覆盖安装旧版修改包。
 - [ ] 手机端不包含任何游戏 class/资源/JRE；发布包不包含示例/测试 mod（`examples/` 仅源码仓库），确认不分发游戏内容。
@@ -168,6 +180,7 @@ python3 scripts/generate-api-html.py --check
 - 0.9.1 版本同步验证：Maven 58 个测试全部通过；加载器/API/安装器/适配器/示例/文档/函数表站点版本号统一为 0.9.1；未重新打发布包。
 - 0.9.2 彩蛋验证：Maven 61 个测试全部通过；新增 `name="8218"` + `rainfall=true` 元数据解析、触发条件匹配和 8218 模态窗口 overlay 测试；版本号统一为 0.9.2；未重新打发布包。
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
+- 0.9.5 验证：`./mvnw -B clean test` 全量通过（`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX 并生成 `release/sheep-loader-android-0.9.5.zip` 及 sha256，通过 `verify-release.py`；`site-check` 通过；`pack-mod` smoke 产物为 `schemaVersion: 3` + `classes.dex`。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 - Android 0.9.3 同步验证：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `release/sheep-loader-0.9.3/`，发布守卫通过（37 files，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。
 - 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行与 Android 改包/运行，未发现问题；此前“待手动验收/待真机验收”状态已更新（见 [PLATFORMS.md](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。

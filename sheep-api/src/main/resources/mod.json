@@ -1,13 +1,21 @@
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "sheep.api",
   "name": "Sheep API",
-  "version": "0.9.4",
-  "loaderApi": "^0.9.4",
-  "game": ["aoh3-win32-*"],
-  "dependencies": {},
-  "entrypoints": {
-    "main": "sheep.api.SheepApiMod"
+  "version": "0.9.5",
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.5, <2.0.0"
   },
-  "mixins": ["sheep-api.mixins.json"]
+  "entrypoints": {
+    "main": [
+      "sheep.api.SheepApiMod"
+    ]
+  },
+  "mixins": [
+    {
+      "config": "sheep-api.mixins.json",
+      "environment": "pc"
+    }
+  ]
 }

@@ -1,4 +1,4 @@
-# Sheep API Cookbook（0.9.4）
+# Sheep API Cookbook（0.9.5）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
@@ -266,13 +266,19 @@ NativeUi.enqueue(() -> {
 
 ```json
 {
-  "schema": 2,
+  "schemaVersion": 3,
   "id": "example.my_script",
   "version": "1.0.0",
-  "loaderApi": ">=0.9.0, <2.0.0",
-  "game": ["aoh3-win32-*"],
-  "dependencies": { "sheep.api": ">=0.9.0, <2.0.0" },
-  "scripts": ["scripts/main.js"]
+  "environment": "pc",
+  "depends": {
+    "sheeploader": ">=0.9.0, <2.0.0",
+    "sheep.api": ">=0.9.0, <2.0.0"
+  },
+  "custom": {
+    "sheep": {
+      "scripts": ["scripts/main.js"]
+    }
+  }
 }
 ```
 
@@ -327,7 +333,7 @@ SheepApi.reloadRules();    // 只重新加载声明式规则
 }
 ```
 
-脚本沙箱：`mod.json` 添加 `"scriptSandbox": true`，脚本 `Java.type` 只允许 `java.lang` 基础类型与 `java.util` 基础集合，`Sheep` 门面照常可用。
+脚本沙箱：`mod.json` 在 `custom.sheep` 下添加 `"scriptSandbox": true`，脚本 `Java.type` 只允许 `java.lang` 基础类型与 `java.util` 基础集合，`Sheep` 门面照常可用。
 
 ## 16. 直接使用 Mixin（可选）
 

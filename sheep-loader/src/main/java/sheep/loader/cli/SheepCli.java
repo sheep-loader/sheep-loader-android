@@ -81,6 +81,7 @@ public final class SheepCli {
 
     public static int checkMod(Path modPath, Path gameDir, PrintStream out) {
         List<String> problems = new ArrayList<String>();
+        Path nestedTempDir = null;
         try {
             if (!Files.exists(modPath)) {
                 out.println("Mod path does not exist: " + modPath);
@@ -124,6 +125,7 @@ public final class SheepCli {
                 }
             }
 
+            nestedTempDir = prepareNestedJarsForCheck(manifest, modPath, archive, problems);
             String staticError = ModResolver.validateStandalone(manifest, adapter);
             if (staticError != null) {
                 problems.add(staticError);
@@ -166,11 +168,25 @@ public final class SheepCli {
             out.println("Mod check: " + modPath);
             out.println("  id          : " + manifest.id + (manifest.name.equals(manifest.id) ? "" : " (" + manifest.name + ")"));
             out.println("  version     : " + manifest.version);
-            out.println("  loaderApi   : " + manifest.loaderApi + (adapter == null ? "" : " (current " + Adapter.API_VERSION + ")"));
-            out.println("  game        : " + manifest.gameVersions);
+            out.println("  schema      : " + manifest.schemaVersion + " (environment=" + manifest.environment + ")");
             out.println("  package     : " + (archive ? "jar" : "directory") + ", code=" + manifest.hasCode() + ", mixins=" + manifest.mixins.size());
             if (!manifest.dependencies.isEmpty()) {
-                out.println("  dependencies: " + manifest.dependencies);
+                out.println("  depends     : " + manifest.dependencies);
+            }
+            if (!manifest.recommends.isEmpty()) {
+                out.println("  recommends  : " + manifest.recommends);
+            }
+            if (!manifest.suggests.isEmpty()) {
+                out.println("  suggests    : " + manifest.suggests);
+            }
+            if (!manifest.breaks.isEmpty()) {
+                out.println("  breaks      : " + manifest.breaks);
+            }
+            if (!manifest.conflicts.isEmpty()) {
+                out.println("  conflicts   : " + manifest.conflicts);
+            }
+            if (!manifest.provides.isEmpty()) {
+                out.println("  provides    : " + manifest.provides);
             }
             if (!manifest.loadAfter.isEmpty()) {
                 out.println("  loadAfter   : " + manifest.loadAfter);
@@ -191,6 +207,61 @@ public final class SheepCli {
         } catch (Exception e) {
             out.println("Mod check failed: " + e.getMessage());
             return 1;
+        } finally {
+            cleanupTempDir(nestedTempDir);
+        }
+    }
+
+    private static Path prepareNestedJarsForCheck(ModManifest manifest, Path modPath, boolean archive,
+                                                  List<String> problems) {
+        if (manifest.jars.isEmpty()) {
+            return null;
+        }
+        if (!archive) {
+            Path root = modPath.toAbsolutePath().normalize();
+            for (String rel : manifest.jars) {
+                Path jar = root.resolve(rel).normalize();
+                if (!jar.startsWith(root) || !Files.isRegularFile(jar)) {
+                    problems.add("nested jar not found: " + rel);
+                } else {
+                    manifest.addCodeJar(jar);
+                }
+            }
+            return null;
+        }
+        try {
+            Path tempDir = Files.createTempDirectory("sheep-check-nested-");
+            for (String rel : manifest.jars) {
+                byte[] bytes = readPackageFile(modPath, true, rel);
+                if (bytes == null) {
+                    problems.add("nested jar not found in package: " + rel);
+                    continue;
+                }
+                String base = Paths.get(rel).getFileName().toString();
+                Path target = tempDir.resolve(Hashes.sha256Hex(bytes).substring(0, 16) + "-" + base);
+                Files.write(target, bytes);
+                manifest.addCodeJar(target);
+            }
+            return tempDir;
+        } catch (Exception e) {
+            problems.add("unable to read nested jars: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static void cleanupTempDir(Path dir) {
+        if (dir == null) {
+            return;
+        }
+        try (java.nio.file.DirectoryStream<Path> stream = Files.newDirectoryStream(dir)) {
+            for (Path child : stream) {
+                Files.deleteIfExists(child);
+            }
+        } catch (IOException ignored) {
+        }
+        try {
+            Files.deleteIfExists(dir);
+        } catch (IOException ignored) {
         }
     }
 
@@ -201,17 +272,13 @@ public final class SheepCli {
         } catch (Exception e) {
             return;
         }
-        List<String> scripts = declaredPaths(root.get("scripts"));
-        if (scripts.isEmpty()) {
-            scripts = declaredPaths(root.get("script"));
-        }
+        Map<String, Object> custom = Json.asObject(root.get("custom"));
+        Map<String, Object> sheep = custom == null ? null : Json.asObject(custom.get("sheep"));
+        List<String> scripts = sheep == null ? new ArrayList<String>() : declaredPaths(sheep.get("scripts"));
         for (String script : scripts) {
             validateDeclaredFile("script", script, modPath, archive, problems, false);
         }
-        List<String> rules = declaredPaths(root.get("rules"));
-        if (rules.isEmpty()) {
-            rules = declaredPaths(root.get("ruleFiles"));
-        }
+        List<String> rules = sheep == null ? new ArrayList<String>() : declaredPaths(sheep.get("rules"));
         for (String rule : rules) {
             validateDeclaredFile("rule", rule, modPath, archive, problems, true);
         }

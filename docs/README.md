@@ -7,7 +7,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 加载器/API 与手机运行时实现范围、平台边界、共享核心、已知限制 |
 | [BUILDING.md](BUILDING.md) | 从源码构建（含 Android SDK/d8/DEX）、打包、模块说明、`runtime-libs/` 获取方式、发布包校验 |
 | [API.md](API.md) | `sheep-api` 完整接口参考（事件/访问器/动作/UI/配置/资源；含 Android 差异说明） |
-| [API_STABILITY.md](API_STABILITY.md) | API 冻结声明、0.9.0+/1.0+ 兼容 `loaderApi` 写法与旧 Mod 迁移 |
+| [API_STABILITY.md](API_STABILITY.md) | API 冻结声明、`schemaVersion: 3` 与 `depends` 兼容写法、迁移对照 |
 | [API_COOKBOOK.md](API_COOKBOOK.md) | 常见任务代码示例合集 |
 | [MOD_FORMAT.md](MOD_FORMAT.md) | `mod.json` 字段、目录/JAR Mod 结构、依赖与排序、日志关键字 |
 | [PATCH_FORMAT.md](PATCH_FORMAT.md) | 数据/资源整文件覆盖与 JSON 补丁格式 |
