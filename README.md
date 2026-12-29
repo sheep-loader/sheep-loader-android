@@ -1,7 +1,7 @@
 # Sheep Mod Loader / Sheep Mobile
 
 [![CI](https://github.com/sheep-loader/sheep-loader-android/actions/workflows/ci.yml/badge.svg)](https://github.com/sheep-loader/sheep-loader-android/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
+[![Release](https://img.shields.io/badge/release-v0.9.3-blue)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
 《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.3**）。
