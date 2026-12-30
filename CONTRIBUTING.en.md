@@ -75,7 +75,7 @@ Core/route changes must not be merged without maintainer confirmation; the maint
 - Core changes must include corresponding unit tests or offline validation, and at least `mvn test` must pass;
 - Changes involving APIs, mod formats, hooks, scripts/rules, or installation/updates must update the relevant documentation and changelog;
 - Do not mix large unrelated refactoring into a Pull Request;
-- Changes that remove or bypass licenses, attribution, release guards, or security checks are not accepted without maintainer confirmation.
+- Changes that remove or bypass project licenses, attribution, release guards, or security checks are not accepted without maintainer confirmation; PairIP neutralization follows the legitimate-copy confirmation and usage limits in [SUPPORT.en.md](SUPPORT.en.md).
 
 ## 5. Mod authors and derivative projects
 

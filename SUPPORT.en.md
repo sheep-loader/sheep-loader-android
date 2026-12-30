@@ -18,5 +18,12 @@
 ## Not supported
 
 - Redistributing game files, modified game binaries, or paid content.
-- Bypassing license checks, third-party DRM, or required attribution notices.
+- Changes or issues involving bypassing license checks, third-party DRM, or required attribution notices outside the built-in flow described below ("PairIP neutralization").
 - Issues caused by unrelated third-party mods or edited release archives.
+
+## PairIP neutralization
+
+- Starting with 0.9.7, `patch` / `pairip` in `sheep-mobile-patcher` includes a PairIP neutralization flow, solely for players who purchased a legitimate copy of *Age of History 3* to run mods on their own lawful copy.
+- When the input APK contains PairIP, you must pass `--i-own-the-game` on the command line (or tick the corresponding checkbox in the GUI) to confirm legitimate ownership; otherwise the tool refuses to patch it.
+- It must not be used for pirated copies, paid-content cracking, license evasion, or redistribution of modified APKs, game files, or outputs with verification bypassed.
+- When reporting issues with this feature, include the version, APK source, `info`/patch logs, and reproduction steps; the project does not provide or help obtain game APKs or cracked packages.
