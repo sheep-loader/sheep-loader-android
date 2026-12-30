@@ -430,3 +430,62 @@ UfmsResult pause = ufms.time().pause();
 UfmsSnapshots.Snapshot snap = ufms.snapshots().capture("manual");
 // 未来联机协议实现 UfmsProvider 后：ufms.setProvider(provider); 快照恢复才会生效
 ```
+
+## 21. 原生结算 Hook 事件目录（0.9.6 追加）
+
+```java
+// 经济/财政月度结算
+SheepApi.events().on(EconomySettlementEvent.class, e -> {
+    if (e.isAfter() && e.kind() == EconomySettlementEvent.Kind.TOTAL_INCOME && e.civId() == playerId) {
+        log("income=" + e.totalIncome() + " expenses=" + e.totalExpenses() + " gold=" + e.gold());
+    }
+});
+SheepApi.events().on(FinanceSettlementEvent.class, e -> {
+    if (e.kind() == FinanceSettlementEvent.Kind.LOANS) log("loans civ=" + e.civId());
+});
+
+// 科研与建设结算
+SheepApi.events().on(ResearchSettlementEvent.class, e -> {
+    if (e.kind() == ResearchSettlementEvent.Kind.MONTHLY_RESEARCH) log("research " + e.progress());
+});
+SheepApi.events().on(ConstructionSettlementEvent.class, e -> {
+    if (e.isAfter() && e.kind() == ConstructionSettlementEvent.Kind.BUILDING_PROGRESS) {
+        log("province=" + e.provinceId() + " building=" + e.building() + " left=" + e.constructionTimeLeft());
+    }
+});
+
+// 军队到达 / 伤亡 / 灭国
+SheepApi.events().on(ArmyArrivalEvent.class, e -> log(e.armyKey() + " -> " + e.toProvinceId()));
+SheepApi.events().on(CasualtyEvent.class, e -> log(e.kind() + " casualties=" + e.casualties()));
+SheepApi.events().on(CountryEliminatedEvent.class, e -> log("eliminated civ=" + e.civId()));
+
+// 投降前可取消（取消后原方法跳过并返回 false，不触发 after）
+SheepApi.events().on(SurrenderEvent.class, e -> {
+    if (e.isBefore() && e.civId() == playerId) e.cancel();
+});
+
+// 胜负检查（原生只有 GAME_LOST；victory 为启发式判断）
+SheepApi.events().on(VictoryDefeatEvent.class, e -> {
+    if (e.isAfter() && e.outcome() != VictoryDefeatEvent.Outcome.NONE) log("outcome=" + e.outcome());
+});
+
+// 枚举目录（30 个入口）
+for (SettlementCatalog.Entry entry : SheepApi.settlementCatalog()) {
+    log(entry.id() + " -> " + entry.selector() + " -> " + entry.eventName());
+}
+```
+
+脚本/规则示例：
+
+```javascript
+Sheep.on("surrender", function (e) {
+    if (e.isBefore() && e.civId() === 2) e.cancel();
+});
+Sheep.on("casualty", function (e) { Sheep.log("losses " + e.casualties()); });
+```
+
+```json
+{ "id": "block-surrender", "on": "surrender", "when": { "civId": 2 }, "cancel": true, "do": [] }
+```
+
+Android 重新改包时，patcher 会自动把目录中存在的 30 个入口作为可选 generic wrapper 一起写入；缺失入口跳过并记录在 notes 中，不会导致改包失败。

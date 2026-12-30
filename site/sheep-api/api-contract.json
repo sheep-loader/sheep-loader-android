@@ -465,6 +465,13 @@
       "category": "UFMS"
     },
     {
+      "sig": "settlementCatalog()",
+      "returns": "List<SettlementCatalog.Entry>",
+      "desc": "原生结算 Hook 事件目录（经济/财政/科研/建设/到达/伤亡/灭国/投降/胜负）",
+      "platform": "both",
+      "category": "Hook"
+    },
+    {
       "sig": "content()",
       "returns": "ContentLookup",
       "desc": "静态内容表查询与类型化包装",
@@ -905,6 +912,20 @@
       "sig": "participants / pause/resume/setSpeed/advanceDays/advanceTurns / supportsSnapshotRestore/restoreSnapshot",
       "returns": "混合",
       "desc": "未来 UFMS 传输/会话层接入点",
+      "platform": "both"
+    },
+    {
+      "category": "SettlementCatalog",
+      "sig": "all() / byId(id) / byCategory(category)",
+      "returns": "Entry",
+      "desc": "原生结算 Hook 目录（30 个方法入口、事件类型、Hook 名、是否可取消）",
+      "platform": "both"
+    },
+    {
+      "category": "SettlementHooks",
+      "sig": "register() / registeredCount() / resetForTests()",
+      "returns": "int / void",
+      "desc": "注册原生结算目录到 MethodHooks 并转发类型化事件",
       "platform": "both"
     }
   ],
@@ -1413,6 +1434,78 @@
       "cancellable": false,
       "platform": "pc",
       "desc": "可写事件：setIncome()/multiply() 修改收入"
+    },
+    {
+      "key": "economysettlement",
+      "clazz": "EconomySettlementEvent",
+      "trigger": "settlement.economy.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "经济结算事件（civId/kind/gold/income/expenses/manpower）"
+    },
+    {
+      "key": "financesettlement",
+      "clazz": "FinanceSettlementEvent",
+      "trigger": "settlement.finance.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "财政结算事件（维护费/贷款/遗产/人力/外交点）"
+    },
+    {
+      "key": "researchsettlement",
+      "clazz": "ResearchSettlementEvent",
+      "trigger": "settlement.research.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "科研结算事件（月度科研/进度增量）"
+    },
+    {
+      "key": "constructionsettlement",
+      "clazz": "ConstructionSettlementEvent",
+      "trigger": "settlement.construction.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "建设结算事件（建筑/奇观进度与剩余时间）"
+    },
+    {
+      "key": "armyarrival",
+      "clazz": "ArmyArrivalEvent",
+      "trigger": "settlement.army.arrival.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "军队到达下一省份（armyKey/from/to/civId）"
+    },
+    {
+      "key": "casualty",
+      "clazz": "CasualtyEvent",
+      "trigger": "settlement.casualties.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "战斗伤亡/军队被摧毁/战争伤亡统计"
+    },
+    {
+      "key": "countryeliminated",
+      "clazz": "CountryEliminatedEvent",
+      "trigger": "settlement.country.eliminated.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "文明被移除及外交清理"
+    },
+    {
+      "key": "surrender",
+      "clazz": "SurrenderEvent",
+      "trigger": "settlement.surrender.before/after",
+      "cancellable": true,
+      "platform": "both",
+      "desc": "投降结算；before 可 cancel 阻止投降"
+    },
+    {
+      "key": "victorydefeat",
+      "clazz": "VictoryDefeatEvent",
+      "trigger": "settlement.victory_defeat.before/after",
+      "cancellable": false,
+      "platform": "both",
+      "desc": "游戏结束检查（玩家失败/唯一存活文明/GameLost 画面）"
     },
     {
       "key": "savegame",

@@ -17,7 +17,7 @@
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
 | 可取消事件 `.cancel()` | ✅ | ⚠️ | 手机端 `MobileHooks` 目前未完整接入可取消包装 |
 | 核心 Hook 覆盖 | ✅ 67 条 / 22 类 | ⚠️ 固定 33 个 DEX 包装点 | 新增 Hook 需重新打 APK / 更新运行时 DEX |
-| 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发 |
+| 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发；内置 30 个原生结算入口自动生成 wrapper（Android 为可选，旧补丁 APK 需重新改包） |
 | 原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留 | ✅ | ✅ | 共享 `sheep-api` 源码；`MapView` 在旧 2024 构建缺少 `MapCamera` 时安全降级 |
 | APK 索引与版本差异（`index-apk` / `diff-index`） | — | ✅ | 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移 |
 | overlay 数据热重载 `reloadData()` | ✅ | ✅ | 手机端可用；DEX 类不支持热重载 |

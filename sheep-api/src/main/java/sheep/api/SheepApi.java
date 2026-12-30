@@ -207,6 +207,11 @@ public final class SheepApi {
         return sheep.api.ufms.Ufms.INSTANCE;
     }
 
+    /** Native settlement hook catalog (typed economy/finance/research/construction/casualty/surrender/victory entries). */
+    public static List<sheep.api.event.SettlementCatalog.Entry> settlementCatalog() {
+        return sheep.api.event.SettlementCatalog.all();
+    }
+
     /** Programmatic gameplay actions (main thread only). */
     public static Actions actions() {
         return Actions.INSTANCE;

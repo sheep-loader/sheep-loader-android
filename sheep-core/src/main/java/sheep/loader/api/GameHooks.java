@@ -62,6 +62,25 @@ public final class GameHooks {
     public static final String PEACE_TREATY_ENFORCE_BEFORE = "peace.treaty.enforce.before";
     public static final String EVENT_TRIGGER = "event.trigger";
     public static final String EVENT_OUTCOME_BEFORE = "event.outcome.before";
+    // Native settlement catalog hooks (0.9.6+ additive): arg[0] is the typed event object.
+    public static final String SETTLEMENT_ECONOMY_BEFORE = "settlement.economy.before";
+    public static final String SETTLEMENT_ECONOMY_AFTER = "settlement.economy.after";
+    public static final String SETTLEMENT_FINANCE_BEFORE = "settlement.finance.before";
+    public static final String SETTLEMENT_FINANCE_AFTER = "settlement.finance.after";
+    public static final String SETTLEMENT_RESEARCH_BEFORE = "settlement.research.before";
+    public static final String SETTLEMENT_RESEARCH_AFTER = "settlement.research.after";
+    public static final String SETTLEMENT_CONSTRUCTION_BEFORE = "settlement.construction.before";
+    public static final String SETTLEMENT_CONSTRUCTION_AFTER = "settlement.construction.after";
+    public static final String SETTLEMENT_ARMY_ARRIVAL_BEFORE = "settlement.army.arrival.before";
+    public static final String SETTLEMENT_ARMY_ARRIVAL_AFTER = "settlement.army.arrival.after";
+    public static final String SETTLEMENT_CASUALTIES_BEFORE = "settlement.casualties.before";
+    public static final String SETTLEMENT_CASUALTIES_AFTER = "settlement.casualties.after";
+    public static final String SETTLEMENT_COUNTRY_ELIMINATED_BEFORE = "settlement.country.eliminated.before";
+    public static final String SETTLEMENT_COUNTRY_ELIMINATED_AFTER = "settlement.country.eliminated.after";
+    public static final String SETTLEMENT_SURRENDER_BEFORE = "settlement.surrender.before";
+    public static final String SETTLEMENT_SURRENDER_AFTER = "settlement.surrender.after";
+    public static final String SETTLEMENT_VICTORY_DEFEAT_BEFORE = "settlement.victory_defeat.before";
+    public static final String SETTLEMENT_VICTORY_DEFEAT_AFTER = "settlement.victory_defeat.after";
 
     private static final Map<String, CopyOnWriteArrayList<Listener>> LISTENERS =
             new ConcurrentHashMap<String, CopyOnWriteArrayList<Listener>>();

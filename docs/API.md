@@ -565,3 +565,32 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
 - 索引 JSON 样例：`{"schema":1,"kind":"android-apk","package":"...","versionName":"...","versionCode":...,"classes":[{"name":"owner/Internal","methods":[{"name":"foo","desc":"(I)V","key":"owner/Internal#foo(I)V","static":false,"hookable":true,"capabilities":["BEFORE",...]}],"fields":[...]}]}`。
 - `--hook-file` 接受字符串数组、`{"hooks":["owner#method(desc)"]}`，或索引 JSON；索引模式下默认只选择带 `"hook": true` 的方法，配合 `--hook-all-hookable` 可按索引中的 `"hookable": true` 批量生成 wrapper。
 - Android 端通用 wrapper 由 `GenericSmaliPatcher` 在改包时写入，运行时通过 `MobileHooks` → `MethodHookBridge` 分发到 `MethodHooks`；`index-apk` 同时输出 PairIP/包信息、Hook 能力与字段列表，`diff-index` 用于游戏更新后快速发现方法签名漂移。
+
+### 8.9 原生结算 Hook 事件目录（0.9.6 追加，版本号不变）
+
+`SettlementHooks` 在 `SheepApiRuntime` 初始化时把 30 个原生方法入口注册为通用 `MethodHooks`，并将每次调用转换为类型化事件 + 原始 Hook 事件（`args[0]` 即事件对象）。目录可通过 `SheepApi.settlementCatalog()` / `SettlementCatalog.all()` 枚举，每个 `Entry` 提供 `id()/category()/selector()/beforeHook()/afterHook()/eventType()/eventName()/description()/cancellable()`。
+
+| 类别 | 事件类 / 脚本事件名 | 目录 ID | 覆盖的原生入口 |
+|---|---|---|---|
+| 经济 | `EconomySettlementEvent` / `economysettlement` | `economy.global.total_income`、`economy.global.gold`、`economy.civ.total_income`、`economy.civ.province_income`、`economy.civ.income` | `GameThread.updateTotalIncomePerMonth/updateGold`、`Civilization.updateTotalIncomePerMonth/updateProvincesIncomeAndExpenses/updateIncome` |
+| 财政 | `FinanceSettlementEvent` / `financesettlement` | `finance.global.gold_second`、`finance.global.army_maintenance`、`finance.global.loans`、`finance.global.legacy`、`finance.civ.army_maintenance`、`finance.civ.loans`、`finance.civ.legacy`、`finance.civ.manpower`、`finance.civ.diplomacy` | `GameThread.updateGold_2/updateArmyMaintenance/updateLoans/updateLegacyPerMonth`、`Civilization.updateArmyMaintenance/updateLoans/updateLegacyPerMonth/updateManpowerPerMonth/updateDiplomacyPerMonth` |
+| 科研 | `ResearchSettlementEvent` / `researchsettlement` | `research.global.update`、`research.global.monthly`、`research.civ.monthly`、`research.civ.progress` | `GameThread.updateResearch/updateResearchPerMonth`、`Civilization.updateResearchPerMonth/addResearchProgress(F)` |
+| 建设 | `ConstructionSettlementEvent` / `constructionsettlement` | `construction.global.buildings`、`construction.global.wonders`、`construction.province.building`、`construction.province.wonder` | `GameThread_Turns.updateBuildingsUnderConstruction(I)/updateProvinceWonderConstruction`、`Province.updateBuildingsUnderConstrucion(I)/updateWonderConstruction` |
+| 军队到达 | `ArmyArrivalEvent` / `armyarrival` | `army.arrival` | `Game.updateActiveArmy_MoveUnits(String,int,int)` |
+| 伤亡 | `CasualtyEvent` / `casualty` | `casualty.battle`、`casualty.army_destroyed`、`casualty.war_tally` | `Battle.updateBattle_SummaryCasualties(Z)`、`Province.armyDestroyed(String)`、`War.addCasualties(int,int)` |
+| 灭国 | `CountryEliminatedEvent` / `countryeliminated` | `country.eliminated`、`country.elimination_cleanup` | `Game.removeCivilization(I)`、`DiplomacyManager.updateAfterRemoveCiv(I)` |
+| 投降 | `SurrenderEvent` / `surrender` | `surrender.war` | `DiplomacyManager.surrenderWar(String,int)`（`before` 可取消，跳过后返回 `false`） |
+| 胜负 | `VictoryDefeatEvent` / `victorydefeat` | `victory_defeat.check` | `GameThread.checkGameOver()` |
+
+- 每个事件都有 `SettlementStage stage()`、`isBefore()`、`isAfter()` 和 `methodId()`；原始 Hook 常量在 `Hooks` 中为 `SETTLEMENT_*_BEFORE/AFTER`（`settlement.economy.*`、`settlement.finance.*`、`settlement.research.*`、`settlement.construction.*`、`settlement.army.arrival.*`、`settlement.casualties.*`、`settlement.country.eliminated.*`、`settlement.surrender.*`、`settlement.victory_defeat.*`）。
+- 经济/财政事件字段：`kind()`、`civId()`（全局 `GameThread` 阶段为 `-1`）、`gold()`、`totalIncome()`、`totalExpenses()`、`manpower()`。
+- 科研事件字段：`kind()`、`civId()`、`techId()`、`progress()`、`researchPerMonth()`、`researchLevel()`、`delta()`（`addResearchProgress` 的增量参数）。
+- 建设事件字段：`kind()`、`civId()`、`provinceId()`、`building()`、`buildingId()`、`constructionTimeLeft()`、`constructionTime()`；`construction.province.building` 的 before 保存原建筑身份，after 读取递减后的剩余时间（完工移除时返回 0）。
+- 军队到达字段：`armyKey()`、`fromProvinceId()`、`toProvinceId()`、`civId()`。
+- 伤亡字段：`kind()`（`BATTLE_SUMMARY` / `ARMY_DESTROYED` / `WAR_TALLY`）、`provinceId()`、`battleKey()`、`armyKey()`、`civId()`、`casualties()`、`regiments()`、`attackerCivs()/defenderCivs()`、`attackerCasualties()/defenderCasualties()`、`attackerDefeatedArmies()/defenderDefeatedArmies()`、`flag()`；军队被摧毁事件的 `civId/regiments` 从 before 捕获并带到 after。
+- 灭国字段：`kind()`（`REMOVED` / `DIPLOMACY_CLEANUP`）、`civId()`、`civName()`、`civTag()`、`provinceCount()`、`capitalProvinceId()`（before 读取，after 复用捕获值）。
+- 投降字段：`warKey()`、`civId()`、`accepted()`（after 为原生返回值，before 恒为 `false`）；`SurrenderEvent` 实现 `Cancellable`，before 取消后跳过原方法并返回 `false`，不会触发 after。
+- 胜负字段：`outcome()`（`NONE` / `DEFEAT` / `VICTORY`）、`playerCivId()`、`playerProvinceCount()`、`aliveCivCount()`、`spectatorMode()`、`defeat()`、`victory()`、`gameLostScreen()`；`defeat` 对应玩家省份为 0，`victory()` 为“玩家仍有省份且只有 1 个存活文明”的启发式判断，原生 build 只有 `GAME_LOST` 画面（无单独胜利画面）。
+- **PC**：`SheepApiRuntime` 启动时在游戏类加载前注册这些 Hook，`GenericMethodHookTransformer` 自动为 Steam/旧构建中存在的入口生成 wrapper；旧构建缺少入口时对应事件不会触发，不影响其他事件。
+- **Android**：`ApkPatcher` 会把目录中的 30 个入口作为**可选** generic wrapper 自动加入改包（缺失的方法跳过并记入 notes）；运行时同样由 `SettlementHooks.register()` 注册到 `MethodHooks`。使用旧 0.9.6 补丁 APK 需要重新改包才能获得这些原生结算事件。
+- 脚本/规则可用上表的小写事件名订阅；`RuleEngine` 的占位符（如 `{event.civId}`、`{event.kind}`、`{event.warKey}`）通过事件 getter 自动解析，`surrender` 的 `cancel: true` 可阻止投降。

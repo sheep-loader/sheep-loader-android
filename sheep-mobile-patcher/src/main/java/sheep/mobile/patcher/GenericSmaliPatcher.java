@@ -25,6 +25,7 @@ final class GenericSmaliPatcher {
     static final class Result {
         final List<GenericHookSpec> applied = new ArrayList<GenericHookSpec>();
         final List<String> missingRequired = new ArrayList<String>();
+        final List<String> missingOptional = new ArrayList<String>();
         final List<String> notes = new ArrayList<String>();
         final java.util.Set<Path> changedRoots = new LinkedHashSet<Path>();
         boolean changed;
@@ -60,7 +61,7 @@ final class GenericSmaliPatcher {
             }
             if (file == null) {
                 for (GenericHookSpec spec : e.getValue()) {
-                    result.missingRequired.add("generic hook " + spec.signature() + ": class not found");
+                    addMissing(result, spec, "class not found");
                 }
                 continue;
             }
@@ -74,7 +75,7 @@ final class GenericSmaliPatcher {
                     result.applied.add(spec);
                     changed = true;
                 } else {
-                    result.missingRequired.add("generic hook " + spec.signature() + ": " + why);
+                    addMissing(result, spec, why);
                 }
             }
             if (changed) {
@@ -94,6 +95,16 @@ final class GenericSmaliPatcher {
             }
         }
         return result;
+    }
+
+    private static void addMissing(Result result, GenericHookSpec spec, String why) {
+        String msg = "generic hook " + spec.signature() + ": " + why;
+        if (spec.optional) {
+            result.missingOptional.add(msg);
+            result.notes.add("optional generic hook skipped: " + msg);
+        } else {
+            result.missingRequired.add(msg);
+        }
     }
 
     /** Returns null when patched, or the reason it was skipped. */

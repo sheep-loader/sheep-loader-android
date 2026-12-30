@@ -57,6 +57,15 @@ public final class ScriptFacade {
         EVENT_TYPES.put("turnstart", TurnStartEvent.class);
         EVENT_TYPES.put("turnend", TurnEndEvent.class);
         EVENT_TYPES.put("economyincome", EconomyIncomeEvent.class);
+        EVENT_TYPES.put("economysettlement", EconomySettlementEvent.class);
+        EVENT_TYPES.put("financesettlement", FinanceSettlementEvent.class);
+        EVENT_TYPES.put("researchsettlement", ResearchSettlementEvent.class);
+        EVENT_TYPES.put("constructionsettlement", ConstructionSettlementEvent.class);
+        EVENT_TYPES.put("armyarrival", ArmyArrivalEvent.class);
+        EVENT_TYPES.put("casualty", CasualtyEvent.class);
+        EVENT_TYPES.put("countryeliminated", CountryEliminatedEvent.class);
+        EVENT_TYPES.put("surrender", SurrenderEvent.class);
+        EVENT_TYPES.put("victorydefeat", VictoryDefeatEvent.class);
         EVENT_TYPES.put("savegame", SaveGameEvent.class);
         EVENT_TYPES.put("loadgame", LoadGameEvent.class);
         EVENT_TYPES.put("menuopen", MenuOpenEvent.class);

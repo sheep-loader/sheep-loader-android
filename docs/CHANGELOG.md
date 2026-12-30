@@ -14,6 +14,13 @@
 - **文档与测试**：同步 API/API_COOKBOOK/MOBILE/PLATFORMS/TESTING 等文档与生成站点；新增方法 Hook、通用 smali、APK 索引、对象访问、存档、输入、编辑器与 UFMS 测试；`GameContractTest` 增加地图/编辑器签名校验。
 - **版本同步**：版本号同步到 **0.9.6**（`pom.xml`、`Adapter.VERSION_CODE = 906`、加载器/API/安装器常量、适配器 `loaderApi`、示例、打包脚本与函数表站点）；不移动既有 `v0.9.5` tag/Release，已冻结 Java API 只做加法。
 
+### 0.9.6 追加 — 原生结算 Hook 事件目录（版本号不变）
+- 新增共享 `SettlementHookCatalog`、`SettlementHooks`、`SettlementCatalog` 与 9 类类型化事件（经济/财政/科研/建设/军队到达/伤亡/灭国/投降/胜负），共映射 30 个原生方法入口；`SheepApi.settlementCatalog()` 可枚举目录。
+- PC/Android 通过通用方法 Hook 后端自动生成 wrapper（PC 启动时 ASM；Android 改包时 `ApkPatcher` 自动附加 30 个可选 smali wrapper，缺失入口跳过并写入 notes）；`SheepApiRuntime` 启动时注册目录并把 before/after 调用转发为类型化事件与 `GameHookEvent`。
+- `SurrenderEvent` before 可取消；`CasualtyEvent` 覆盖 `Battle.updateBattle_SummaryCasualties`、`Province.armyDestroyed`、`War.addCasualties`；`CountryEliminatedEvent` 覆盖 `Game.removeCivilization` 与外交清理；`VictoryDefeatEvent` 读取失败判定、存活文明数与 `GAME_LOST` 画面。
+- 脚本/规则新增 `economysettlement`、`financesettlement`、`researchsettlement`、`constructionsettlement`、`armyarrival`、`casualty`、`countryeliminated`、`surrender`、`victorydefeat` 事件名；文档与函数表站点同步更新。
+- 本追加未修改版本号（仍为 0.9.6 / versionCode 906），未创建新 tag 或 GitHub Release；旧 0.9.6 补丁 APK 需用新 patcher 重新改包才能获得原生结算事件。
+
 ## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
 - **Mod 格式升级（硬切 `schemaVersion: 3`）**：共享 `sheep-core`/`sheep-api`/加载器与 Android 运行时同步到 Fabric 风格顶层字段（`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`）；旧 `schema: 2` 清单返回明确迁移错误；sheep 专属字段统一放在 `custom.sheep`（`loadAfter`/`priority`/`rules`/`scripts`/`scriptSandbox`/`embeddedCode`/`encryptedArchive`/`rainfall`）。
 - **平台与依赖模型**：删除 `game` 构建版本筛选，改用 `environment: "*" | "pc" | "android"`；`entrypoints` 按 `main` + `android` 执行多个入口类；`depends` 支持字符串/数组 OR、空格/逗号 AND、`||` OR；`recommends`/`suggests` 可选、`breaks`/`conflicts` 命中禁用声明方、`provides` 别名；虚拟 `sheeploader` 与 Android 内置 `sheep.api` 自动满足依赖；非法 SemVer 范围只禁用对应 Mod。Android 解析器继续拒绝生效的 Mixin 配置（仅 `environment: "pc"` 的 Mixin 不生效也不拒绝），拒绝嵌套 JAR（提示先用 `pack-mod` 合并），代码 Mod 必须是含 `classes*.dex` 的 DEX jar。

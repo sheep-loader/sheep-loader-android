@@ -15,6 +15,7 @@ import pxb.android.axml.AxmlReader;
 import pxb.android.axml.AxmlVisitor;
 import pxb.android.axml.NodeVisitor;
 import sheep.loader.adapter.Adapter;
+import sheep.loader.hook.SettlementHookCatalog;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -251,7 +252,16 @@ public final class ApkPatcher {
             if (!sr.missingRequired.isEmpty()) {
                 throw new PatchException("required hook targets are missing: " + sr.missingRequired);
             }
-            List<GenericHookSpec> genericSpecs = GenericHookSpec.collect(opts);
+            List<GenericHookSpec> genericSpecs = new ArrayList<GenericHookSpec>(GenericHookSpec.collect(opts));
+            Set<String> genericKeys = new HashSet<String>();
+            for (GenericHookSpec g : genericSpecs) genericKeys.add(g.key);
+            for (String selector : SettlementHookCatalog.selectors()) {
+                try {
+                    GenericHookSpec g = GenericHookSpec.parseOptionalSelector(selector);
+                    if (genericKeys.add(g.key)) genericSpecs.add(g);
+                } catch (IllegalArgumentException ignored) {
+                }
+            }
             GenericSmaliPatcher.Result gr = new GenericSmaliPatcher(genericSpecs).patch(smaliRoots);
             report.notes.addAll(gr.notes);
             if (!gr.missingRequired.isEmpty()) {
@@ -307,7 +317,7 @@ public final class ApkPatcher {
                     + "  \"adapter\": \"" + SheepMobileConst.ADAPTER_ID + "\",\n"
                     + "  \"runtimeDex\": \"" + runtimeName + "\",\n"
                     + "  \"modDir\": \"" + modDir + "\",\n"
-                    + "  \"hooks\": " + sr.applied.size() + "\n"
+                    + "  \"hooks\": " + (sr.applied.size() + gr.applied.size()) + "\n"
                     + "}\n";
             additions.put(MARKER_ENTRY, markerJson.getBytes(StandardCharsets.UTF_8));
 

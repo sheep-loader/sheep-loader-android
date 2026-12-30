@@ -63,6 +63,14 @@ public final class SheepApiRuntime {
             context.logger().error("Method hook runtime failed to initialize", t);
         }
         try {
+            int settlementEntries = sheep.api.event.SettlementHooks.register();
+            if (settlementEntries > 0) {
+                context.logger().info("Registered native settlement hook catalog (" + settlementEntries + " entries)");
+            }
+        } catch (Throwable t) {
+            context.logger().error("Settlement hook catalog failed to initialize", t);
+        }
+        try {
             sheep.api.save.SaveDataStore.configure(context.loader() != null && context.loader().sheepHome() != null
                     ? context.loader().sheepHome().resolve(".sheep").resolve("save-data") : null);
         } catch (Throwable t) {
@@ -102,7 +110,24 @@ public final class SheepApiRuntime {
                 SheepApiRuntime rt = INSTANCE;
                 if (rt != null) {
                     rt.events.fire(new GameHookEvent(hook, args));
+                    if (hook != null && hook.startsWith("settlement.")
+                            && !GameHooks.SETTLEMENT_SURRENDER_BEFORE.equals(hook)
+                            && args != null && args.length > 0 && args[0] != null) {
+                        rt.fireSettlementEvent(args[0]);
+                    }
                 }
+            }
+        });
+        GameHooks.onCancellable(GameHooks.SETTLEMENT_SURRENDER_BEFORE, new GameHooks.CancellableListener() {
+            @Override
+            public boolean onHookCancellable(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt == null || args == null || args.length == 0 || !(args[0] instanceof sheep.api.event.SurrenderEvent)) {
+                    return false;
+                }
+                sheep.api.event.SurrenderEvent event = (sheep.api.event.SurrenderEvent) args[0];
+                rt.events.fire(event);
+                return event.isCancelled();
             }
         });
         GameHooks.on(GameHooks.SCENARIO_LOADED, new GameHooks.Listener() {
@@ -705,6 +730,18 @@ public final class SheepApiRuntime {
         EconomyIncomeEvent event = new EconomyIncomeEvent(civId, income);
         rt.events.fire(event);
         return event.income();
+    }
+
+    private void fireSettlementEvent(Object event) {
+        if (event instanceof EconomySettlementEvent) events.fire((EconomySettlementEvent) event);
+        else if (event instanceof FinanceSettlementEvent) events.fire((FinanceSettlementEvent) event);
+        else if (event instanceof ResearchSettlementEvent) events.fire((ResearchSettlementEvent) event);
+        else if (event instanceof ConstructionSettlementEvent) events.fire((ConstructionSettlementEvent) event);
+        else if (event instanceof ArmyArrivalEvent) events.fire((ArmyArrivalEvent) event);
+        else if (event instanceof CasualtyEvent) events.fire((CasualtyEvent) event);
+        else if (event instanceof CountryEliminatedEvent) events.fire((CountryEliminatedEvent) event);
+        else if (event instanceof SurrenderEvent) events.fire((SurrenderEvent) event);
+        else if (event instanceof VictoryDefeatEvent) events.fire((VictoryDefeatEvent) event);
     }
 
     public static void onScreenOpen(sheep.api.ui.ScreenId id) {

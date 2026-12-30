@@ -149,6 +149,15 @@ EVENT_META = {
     "turnstart": ("Game_Calendar.nextDays RETURN", False, "both", "回合推进后触发"),
     "turnend": ("Game_Calendar.nextDays ENTRY", False, "both", "回合推进前触发"),
     "economyincome": ("Game.getIncomeFromEconomy(I)F RETURN", False, "pc", "可写事件：setIncome()/multiply() 修改收入"),
+    "economysettlement": ("settlement.economy.before/after", False, "both", "经济结算事件（civId/kind/gold/income/expenses/manpower）"),
+    "financesettlement": ("settlement.finance.before/after", False, "both", "财政结算事件（维护费/贷款/遗产/人力/外交点）"),
+    "researchsettlement": ("settlement.research.before/after", False, "both", "科研结算事件（月度科研/进度增量）"),
+    "constructionsettlement": ("settlement.construction.before/after", False, "both", "建设结算事件（建筑/奇观进度与剩余时间）"),
+    "armyarrival": ("settlement.army.arrival.before/after", False, "both", "军队到达下一省份（armyKey/from/to/civId）"),
+    "casualty": ("settlement.casualties.before/after", False, "both", "战斗伤亡/军队被摧毁/战争伤亡统计"),
+    "countryeliminated": ("settlement.country.eliminated.before/after", False, "both", "文明被移除及外交清理"),
+    "surrender": ("settlement.surrender.before/after", True, "both", "投降结算；before 可 cancel 阻止投降"),
+    "victorydefeat": ("settlement.victory_defeat.before/after", False, "both", "游戏结束检查（玩家失败/唯一存活文明/GameLost 画面）"),
     "savegame": ("SaveGameManager.Save_1 before/after", False, "both", "存档前后触发（before 字段区分）"),
     "loadgame": ("Menu_LoadSavedGame.loadAction before/after", False, "both", "读档前后触发（before 字段区分）"),
     "menuopen": ("MenuManager.setViewID / setViewIDWithoutAnimation", False, "both", "原生界面切换时打开"),
@@ -254,6 +263,7 @@ SHEEP_API = [
     ("mapView()", "MapView", "地图坐标/相机/缩放/可见范围与地图绘制 Hook", "both", "UI"),
     ("editor()", "ScenarioEditor", "当前剧本编辑对象读取、自定义页面/入口挂载与编辑器旁车数据", "both", "编辑器"),
     ("ufms()", "Ufms", "UFMS 预留：指令、身份/顺序、时间控制、快照占位与 Provider", "both", "UFMS"),
+    ("settlementCatalog()", "List<SettlementCatalog.Entry>", "原生结算 Hook 事件目录（经济/财政/科研/建设/到达/伤亡/灭国/投降/胜负）", "both", "Hook"),
     ("content()", "ContentLookup", "静态内容表查询与类型化包装", "both", "内容"),
     ("ui()", "Ui", "UI 注册表（overlay / screen / 原生桥接 / 设置页）", "both", "UI"),
     ("resources()", "ResourceManager", "classpath / 按 mod / 游戏文件资源读取", "both", "资源"),
@@ -320,6 +330,8 @@ LOADER_API = [
     ("ScenarioEditor / EditorData", "isEditingScenario/scenario/details/scenarioTag / addPage/openPage/addEntry / data / save/copyTo/exportTo/importFrom", "混合", "剧本编辑器读取、自定义页面/入口与旁车数据", "both"),
     ("Ufms", "commands() / identity() / time() / snapshots() / setProvider(provider)", "UfmsCommands / UfmsIdentity / UfmsTime / UfmsSnapshots", "UFMS 预留：指令、身份/顺序、时间与快照接口", "both"),
     ("UfmsProvider", "participants / pause/resume/setSpeed/advanceDays/advanceTurns / supportsSnapshotRestore/restoreSnapshot", "混合", "未来 UFMS 传输/会话层接入点", "both"),
+    ("SettlementCatalog", "all() / byId(id) / byCategory(category)", "Entry", "原生结算 Hook 目录（30 个方法入口、事件类型、Hook 名、是否可取消）", "both"),
+    ("SettlementHooks", "register() / registeredCount() / resetForTests()", "int / void", "注册原生结算目录到 MethodHooks 并转发类型化事件", "both"),
 ]
 
 ACTION_META = {

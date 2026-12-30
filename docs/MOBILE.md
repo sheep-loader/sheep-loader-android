@@ -86,6 +86,7 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
 - `index-apk` 输出 `schema: 1`、`kind: "android-apk"`、包名/版本、PairIP/包信息、每个类的 `methods`（`name/desc/key/static/abstract/native/constructor/hookable/capabilities`）与 `fields`。`diff-index` 输出 added/removed/changed 方法/字段，用于游戏更新后快速发现签名漂移。
 - `--hook-file` 支持：`["owner#method(desc)"]`、`{"hooks":["owner#method(desc)"]}`，或直接传入 `index-apk` 的索引 JSON。索引模式下默认只选择带 `"hook": true` 的方法；配合 `--hook-all-hookable` 会选取所有 `"hookable": true` 的方法。
 - 运行时启动时自动读取手机 `sheep-mod/.sheep/method-index.json` 作为 `MethodHooks` 元数据（与方法索引相同格式）；缺失时仅按完整描述符选择器工作。`MobileHooks` 的 `Save_1` wrapper 现在在 `.catchall` 中触发 `onSaveFailed` 后重新抛出原异常，对应 `SaveDataEvent.SAVE_FAILURE`。
+- 改包时还会自动附加内置 **原生结算 Hook 事件目录**（`SettlementHookCatalog` 的 30 个入口：经济/财政/科研/建设/军队到达/伤亡/灭国/投降/胜负）作为**可选** generic wrapper；APK 中缺失的入口跳过并写入 notes，不会导致改包失败。脚本/规则/Java 通过 `EconomySettlementEvent`、`FinanceSettlementEvent`、`ResearchSettlementEvent`、`ConstructionSettlementEvent`、`ArmyArrivalEvent`、`CasualtyEvent`、`CountryEliminatedEvent`、`SurrenderEvent`、`VictoryDefeatEvent` 或小写事件名订阅；之前已打好的 0.9.6 补丁 APK 需要重新改包才会包含这些 wrapper。
 - `MapView`、`UiInput`、`GameObject`、`SaveData`、`ScenarioEditor`、`Ufms` 均随共享 `sheep-api` 基线进入手机运行时；其中 `MapCamera` 仅新游戏构建提供，旧 APK 上 `MapView` 安全返回 `NaN/null/默认值`。
 
 **安装前必须卸载旧版**（签名密钥不同；官方版或其它 testkey 改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。

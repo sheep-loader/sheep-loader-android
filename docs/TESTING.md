@@ -73,6 +73,14 @@ python3 scripts/generate-api-html.py --check
 - [ ] UFMS 预留：注册测试命令 `ping` 并 `dispatch("/ping")` 返回回复；拦截器可消费命令；`Ufms.time().advanceTurns` 在无 provider 时返回 unsupported；`capture` 返回元数据，`restore` 默认 unsupported；安装测试 `UfmsProvider` 后恢复/时间/参与者接口走 provider。
 - [ ] `version`/`status` 显示 `0.9.6` 与 `versionCode 906`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 0.9.6。
 
+## 2.9 原生结算 Hook 事件目录预检（0.9.6 追加，版本号不变）
+
+- [ ] `SheepApi.settlementCatalog()` 返回 30 个目录项，覆盖 ECONOMY/FINANCE/RESEARCH/CONSTRUCTION/ARMY_ARRIVAL/CASUALTY/COUNTRY_ELIMINATED/SURRENDER/VICTORY_DEFEAT 9 类。
+- [ ] Android 重新执行 `patch <apk> -o <out.apk>` 时 notes 列出结算目录 wrapper 的 `generic hook wrapped` 或可选跳过项（缺失方法不导致改包失败）；生成的 APK 在月度结算/战斗/投降/胜负场景触发对应 `EconomySettlementEvent` 等事件（可用测试 Mod 或日志验证）。
+- [ ] `SurrenderEvent` before 可取消并阻止投降返回 false；`CasualtyEvent`、`CountryEliminatedEvent`、`ArmyArrivalEvent`、`VictoryDefeatEvent` 字段与原生状态一致。
+- [ ] 脚本/规则可用 `economysettlement`/`financesettlement`/`researchsettlement`/`constructionsettlement`/`armyarrival`/`casualty`/`countryeliminated`/`surrender`/`victorydefeat` 订阅。
+- [ ] 版本号保持 0.9.6 / versionCode 906，不创建新 tag/Release。
+
 ## 2.7 0.9.5 schemaVersion 3 与 Gauntlet 修复预检
 
 - [ ] `check-mod` 对旧 `schema: 2` 清单给出 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3`；旧 `loaderApi`/`game`/`dependencies` 清单无法加载。
@@ -193,6 +201,7 @@ python3 scripts/generate-api-html.py --check
 - 0.9.2 彩蛋验证：Maven 61 个测试全部通过；新增 `name="8218"` + `rainfall=true` 元数据解析、触发条件匹配和 8218 模态窗口 overlay 测试；版本号统一为 0.9.2；未重新打发布包。
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
 - 0.9.5 验证：`./mvnw -B clean test` 全量通过（`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX 并生成 `release/sheep-loader-android-0.9.5.zip` 及 sha256，通过 `verify-release.py`；`site-check` 通过；`pack-mod` smoke 产物为 `schemaVersion: 3` + `classes.dex`。
+- 0.9.6 原生结算 Hook 追加验证（版本号保持 0.9.6）：Android `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项；`GenericSmaliPatcherTest` 验证目录 30 个可选 selector 解析/去重与缺失跳过；`ApkPatcherIntegrationTest` 仍因无 `-Dsheep.test.apk` 跳过 1 项）；`scripts/generate-api-html.py --check` 通过；PC 侧同步通过 `clean test` 与 30 入口 Steam 构建契约；未升级版本号、未创建新 tag/Release。
 - 0.9.6 验证：共享基线 `./mvnw -B clean test` 全量通过（新增 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、`UiInputTest`、`EditorDataTest`、`SaveFailureEventTest`、`UfmsReservedTest` 等；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX（498140 字节）并生成 `release/sheep-loader-android-0.9.6.zip`、源码 zip 与 sha256，通过 `verify-release.py`；`site-check` 通过；`sheep-mobile-patcher version` 输出 `0.9.6`，`pack-mod` smoke 生成含 1 dex / 3 classes 的 DEX JAR；真实 APK 的 `index-apk`/`--hook` 端到端改包测试仍待提供 `-Dsheep.test.apk`。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 - Android 0.9.3 同步验证：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `release/sheep-loader-0.9.3/`，发布守卫通过（37 files，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。

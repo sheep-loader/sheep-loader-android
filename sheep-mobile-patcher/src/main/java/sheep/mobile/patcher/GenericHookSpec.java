@@ -16,8 +16,13 @@ final class GenericHookSpec {
     final String method;
     final String desc;
     final String key;
+    final boolean optional;
 
     GenericHookSpec(String owner, String method, String desc) {
+        this(owner, method, desc, false);
+    }
+
+    GenericHookSpec(String owner, String method, String desc, boolean optional) {
         if (owner == null || owner.trim().isEmpty()) throw new IllegalArgumentException("hook owner is required");
         if (method == null || method.trim().isEmpty()) throw new IllegalArgumentException("hook method is required");
         if (desc == null || !desc.startsWith("(") || desc.indexOf(')') < 0) {
@@ -33,9 +38,18 @@ final class GenericHookSpec {
             throw new IllegalArgumentException("constructors and static initializers are not hookable: " + this.method);
         }
         this.key = this.owner + "#" + this.method + this.desc;
+        this.optional = optional;
     }
 
     static GenericHookSpec parseSelector(String selector) {
+        return parseSelector(selector, false);
+    }
+
+    static GenericHookSpec parseOptionalSelector(String selector) {
+        return parseSelector(selector, true);
+    }
+
+    private static GenericHookSpec parseSelector(String selector, boolean optional) {
         if (selector == null) throw new IllegalArgumentException("hook selector is required");
         String s = selector.trim();
         int hash = s.indexOf('#');
@@ -44,7 +58,7 @@ final class GenericHookSpec {
         String rest = s.substring(hash + 1);
         int paren = rest.indexOf('(');
         if (paren <= 0) throw new IllegalArgumentException("invalid hook selector: " + selector);
-        return new GenericHookSpec(owner, rest.substring(0, paren), rest.substring(paren));
+        return new GenericHookSpec(owner, rest.substring(0, paren), rest.substring(paren), optional);
     }
 
     String signature() {

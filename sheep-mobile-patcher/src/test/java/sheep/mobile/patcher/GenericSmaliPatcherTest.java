@@ -4,12 +4,14 @@ import org.jf.smali.Smali;
 import org.jf.smali.SmaliOptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import sheep.loader.hook.SettlementHookCatalog;
 
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -92,6 +94,26 @@ class GenericSmaliPatcherTest {
         assertTrue(Smali.assemble(so, tmp.toString()), "generated generic wrappers must assemble");
         assertTrue(Files.isRegularFile(outDex));
         assertTrue(Files.size(outDex) > 500);
+    }
+
+    @Test
+    void optionalCatalogSelectorsAreSkippedWhenMissing() throws Exception {
+        assertEquals(30, SettlementHookCatalog.selectors().size());
+        java.util.Set<String> keys = new java.util.HashSet<String>();
+        for (String selector : SettlementHookCatalog.selectors()) {
+            GenericHookSpec parsed = GenericHookSpec.parseOptionalSelector(selector);
+            assertTrue(parsed.optional, selector);
+            assertTrue(keys.add(parsed.key), "duplicate catalog selector " + selector);
+        }
+        GenericHookSpec optional = GenericHookSpec.parseOptionalSelector("sample/Missing#nope()V");
+        assertTrue(optional.optional);
+        assertFalse(GenericHookSpec.parseSelector("sample/Missing#nope()V").optional);
+        GenericSmaliPatcher.Result result = new GenericSmaliPatcher(Collections.singletonList(optional))
+                .patch(Arrays.asList(tmp));
+        assertTrue(result.missingRequired.isEmpty(), result.missingRequired.toString());
+        assertEquals(1, result.missingOptional.size());
+        assertTrue(result.applied.isEmpty());
+        assertTrue(result.notes.get(0).contains("optional generic hook skipped"));
     }
 
     @Test
