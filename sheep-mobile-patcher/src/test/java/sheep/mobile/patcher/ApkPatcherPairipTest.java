@@ -111,6 +111,15 @@ class ApkPatcherPairipTest {
         return ks;
     }
 
+    private static byte[] syntheticRuntimeDex(Path workDir) throws Exception {
+        Files.createDirectories(workDir);
+        Path smali = workDir.resolve("smali-runtime");
+        PairipPatcherTest.write(smali, "sheep/mobile/SyntheticRuntime.smali",
+                ".class public Lsheep/mobile/SyntheticRuntime;\n"
+                        + ".super Ljava/lang/Object;\n");
+        return PairipPatcherTest.assemble(smali, workDir.resolve("runtime-synthetic.dex"));
+    }
+
     private static boolean hasEntry(File apk, String name) throws Exception {
         try (ZipFile zip = new ZipFile(apk)) {
             return zip.getEntry(name) != null;
@@ -221,7 +230,7 @@ class ApkPatcherPairipTest {
         opts.storePass = PASS;
         opts.keyAlias = ALIAS;
         opts.ownLegitCopy = true;
-        PatchReport r = ApkPatcher.patch(apk, opts);
+        PatchReport r = ApkPatcher.patch(apk, opts, syntheticRuntimeDex(tmp.resolve("runtime-main")));
         assertTrue(r.patched, r.toText());
         assertEquals("neutralized", r.pairip, r.toText());
         assertTrue(r.pairipActiveGates.isEmpty());
@@ -300,7 +309,7 @@ class ApkPatcherPairipTest {
         opts.storePass = PASS;
         opts.keyAlias = ALIAS;
         opts.ownLegitCopy = true;
-        PatchReport r = ApkPatcher.patch(out, opts);
+        PatchReport r = ApkPatcher.patch(out, opts, syntheticRuntimeDex(tmp.resolve("runtime-pairip")));
         assertTrue(r.patched, r.toText());
         assertEquals("neutralized", r.pairip, r.toText());
         assertTrue(r.hooksFound.contains("core.create"), r.hooksFound.toString());

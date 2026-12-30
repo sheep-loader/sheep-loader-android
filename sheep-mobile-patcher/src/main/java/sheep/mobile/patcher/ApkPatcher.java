@@ -150,6 +150,11 @@ public final class ApkPatcher {
     // ------------------------------------------------------------------
 
     public static PatchReport patch(File input, PatchOptions opts) throws PatchException {
+        return patch(input, opts, null);
+    }
+
+    /** Package-private test seam: use the supplied runtime DEX instead of the embedded resource. */
+    static PatchReport patch(File input, PatchOptions opts, byte[] runtimeDexOverride) throws PatchException {
         long start = System.currentTimeMillis();
         if (opts == null) {
             opts = new PatchOptions();
@@ -196,7 +201,7 @@ public final class ApkPatcher {
             tmp = Files.createTempDirectory("sheep-mobile-patch-");
             byte[] runtimeDex = null;
             if (!pairipOnly) {
-                runtimeDex = readResource("/sheep/mobile/runtime.dex");
+                runtimeDex = runtimeDexOverride != null ? runtimeDexOverride : readResource("/sheep/mobile/runtime.dex");
                 if (runtimeDex == null || runtimeDex.length < 100) {
                     throw new PatchException("embedded runtime dex is missing from the patcher build (run scripts/build-mobile-runtime.sh)");
                 }
