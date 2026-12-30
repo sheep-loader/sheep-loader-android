@@ -1,8 +1,10 @@
+[中文](PATCH_FORMAT.md) | [English](PATCH_FORMAT.en.md)
+
 # 数据覆盖与补丁格式（0.5.1）
 
 ## 1. 整文件覆盖
 
-在 mod 包中按游戏根目录结构放置任意文件即可（顶层目录和根目录文件都支持）：
+在 Mod 包中按游戏根目录结构放置任意文件即可（顶层目录和根目录文件都支持）：
 
 ```text
 game/Governments.json
@@ -22,15 +24,15 @@ aoh3.exe
 
 - 0.5.1 起，除加载器自身占用的 `sheep-mod/**` 和 `.sheep/**` 外，游戏目录下的**所有相对文件路径**都可作为覆盖目标（包括 `settings/`、`saves/`、`statistics/`、`mods/`、`modsExamples/`、`jre/`、`aoh3.exe` 以及 `selectedProvinces.txt` 这类根目录文件）。
 - 禁止的路径：`sheep-mod/**`、`.sheep/**`、绝对路径、带盘符的路径、反斜杠路径、包含 `..` 或重复 `/` 的非规范路径。
-- mod 元数据不会作为覆盖内容：目录 mod 根部的 `mod.json`、`android-permissions.json`、`lib/`、`patches/`、`lang/`、以 `.` 开头的目录/文件；JAR mod 的 `META-INF/`、`lib/`、`*.class`、`mod.json`、`android-permissions.json`。`patches/` 和 `lang/` 继续走各自的补丁/语言通道。
-- 根目录文件：目录 mod 直接放在 mod 根目录（如 `selectedProvinces.txt`）；JAR mod 放在 jar 根部同名条目。
-- 符号链接会被忽略，不会跟随到 mod 目录之外。
-- 整文件覆盖对文本/二进制都适用；同一路径多个 mod 覆盖时，加载顺序最高者生效。
+- Mod 元数据不会作为覆盖内容：目录 Mod 根部的 `mod.json`、`android-permissions.json`、`lib/`、`patches/`、`lang/`、以 `.` 开头的目录/文件；JAR Mod 的 `META-INF/`、`lib/`、`*.class`、`mod.json`、`android-permissions.json`。`patches/` 和 `lang/` 继续走各自的补丁/语言通道。
+- 根目录文件：目录 Mod 直接放在 Mod 根目录（如 `selectedProvinces.txt`）；JAR Mod 放在 jar 根部同名条目。
+- 符号链接会被忽略，不会跟随到 Mod 目录之外。
+- 整文件覆盖对文本/二进制都适用；同一路径多个 Mod 覆盖时，加载顺序最高者生效。
 - 原始文件不被修改；二进制或 JAR 内资源首次需要时写入 `.sheep/cache/overlay/`。
 
 ## 2. JSON 补丁文件
 
-需要让多个 mod 修改同一个 JSON 时，使用补丁文件，放在 mod 包的 `patches/` 下，文件名以 `.patch.json` 结尾：
+需要让多个 Mod 修改同一个 JSON 时，使用补丁文件，放在 Mod 包的 `patches/` 下，文件名以 `.patch.json` 结尾：
 
 ```text
 patches/game/Governments.json.patch.json
@@ -83,20 +85,20 @@ patches/game/Governments.json.patch.json
 | `merge` | 深合并：对象逐键递归合并；数组拼接到旧数组末尾；其他值直接替换；`$` 表示合并整个根文档 |
 | `append` | 目标必须是数组，在末尾追加 `value` 一个元素 |
 
-`remove` 可省略 `value`。未知操作或缺少 `op`/`path` 的补丁文件在注册阶段被整份忽略并记录 error。
+`remove` 可省略 `value`。未知操作或缺少 `op`/`path` 的补丁文件在注册阶段被整份忽略并记录错误。
 
-## 3. 多 mod 合成顺序
+## 3. 多 Mod 合成顺序
 
 对每个被覆盖或打补丁的虚拟路径，合成过程如下：
 
 1. 取原版基础文件（若存在）作为初始内容。
-2. 按加载顺序从低到高遍历贡献该路径的 mod。
-3. 对每个 mod：先应用整文件覆盖（如果该 mod 提供），再按注册顺序应用该 mod 的补丁文件。
+2. 按加载顺序从低到高遍历贡献该路径的 Mod。
+3. 对每个 Mod：先应用整文件覆盖（如果该 Mod 提供），再按注册顺序应用该 Mod 的补丁文件。
 4. 没有补丁时，最高优先级的整文件覆盖直接生效，无需合成。
 5. 存在补丁时，结果写入 `.sheep/cache/overlay/merged/<target>`，以文件句柄形式提供给游戏。
-6. 单个补丁文件执行失败时，记录来源、目标和失败的 op，保留该补丁前的内容继续；无基础内容且无整文件覆盖时，该目标不生效并记录 error。
+6. 单个补丁文件执行失败时，记录来源、目标和失败的操作，保留该补丁前的内容继续；无基础内容且无整文件覆盖时，该目标不生效并记录错误。
 
-注意：高优先级 mod 的整文件覆盖会**重置**当前内容，因此会丢弃比它更低优先级 mod 对该文件的补丁和覆盖；这是有意的可预测语义。需要叠加修改时请使用补丁文件而不是整文件复制。
+注意：高优先级 Mod 的整文件覆盖会**重置**当前内容，因此会丢弃比它更低优先级 Mod 对该文件的补丁和覆盖；这是有意的可预测语义。需要叠加修改时请使用补丁文件而不是整文件复制。
 
 ## 4. 读取路径与优先级
 
@@ -105,13 +107,13 @@ patches/game/Governments.json.patch.json
   - 读取优先覆盖层，其次原版 `Gdx.files`；
   - `list()`/`child()` 等合并原版目录和虚拟目录；
   - `write*`、`delete`、`mkdirs`、`moveTo` 继续指向原版目标。
-- 原始 `mods/` 和 Steam Workshop 文件不被改写；如果同一路径在 sheep mod 和原版 mod 中都存在，sheep mod 优先。
+- 原始 `mods/` 和 Steam Workshop 文件不被改写；如果同一路径在 Sheep Mod 和原版 Mod 中都存在，Sheep Mod 优先。
 
 ## 5. 限制
 
 - 仅支持 JSON/宽松 JSON 补丁；纯文本（如 `Settings.txt`、`.csv`、根目录 `selectedProvinces.txt`）和二进制（包括 `aoh3.exe`/`jre/` 内文件）只能整文件覆盖。
-- 覆盖层是只读虚拟层：游戏自身对 `settings/`、`saves/` 等文件的写入仍落到原版游戏目录的真实文件；如果某个文件被覆盖/补丁，后续读取仍优先返回覆盖层结果，不会写回 mod 包。
+- 覆盖层是只读虚拟层：游戏自身对 `settings/`、`saves/` 等文件的写入仍落到原版游戏目录的真实文件；如果某个文件被覆盖/打补丁，后续读取仍优先返回覆盖层结果，不会写回 Mod 包。
 - 补丁对数组按位置/下标操作；游戏文件重排后补丁可能失败并原子回退。
 - 补丁校验发生在启动时；不会热重载。
-- 输出为压缩后的单行严格 JSON；如果某个游戏文件依赖解析器未覆盖的特殊语法导致解析失败，该补丁会回退到上一内容并写 error。
-- 补丁文件本身也计入代码 mod 的 jar 冲突检查范围之外的普通资源；不会被解压到游戏目录。
+- 输出为压缩后的单行严格 JSON；如果某个游戏文件依赖解析器未覆盖的特殊语法导致解析失败，该补丁会回退到上一内容并写错误日志。
+- 补丁文件本身也计入普通资源，但不参与代码 Mod 的 jar 冲突检查；不会被解压到游戏目录。

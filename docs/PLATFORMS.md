@@ -1,6 +1,8 @@
+[中文](PLATFORMS.md) | [English](PLATFORMS.en.md)
+
 # 平台能力矩阵（PC vs Android）
 
-本表用于避免按 PC 文档写出手机端无法运行的 mod。函数表网页 `site/sheep-api/index.html` 的「平台能力矩阵」与此保持同步。
+本表用于避免按 PC 文档写出手机端无法运行的 Mod。函数表网页 `site/sheep-api/index.html` 的“平台能力矩阵”与此保持同步。
 
 | 能力 / 特性 | PC | Android | 说明 |
 |---|---|---|---|
@@ -14,7 +16,7 @@
 | Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换 |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ✅ | 共享 API；手机端渲染与输入已纳入长时间实机验证 |
-| 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
+| 原生 UI 桥接 / Mod 管理器面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
 | 可取消事件 `.cancel()` | ✅ | ⚠️ | 手机端 `MobileHooks` 目前未完整接入可取消包装 |
 | 核心 Hook 覆盖 | ✅ 67 条 / 22 类 | ⚠️ 固定 33 个 DEX 包装点 | 新增 Hook 需重新打 APK / 更新运行时 DEX |
 | 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发；内置 30 个原生结算入口自动生成 wrapper（Android 为可选，旧补丁 APK 需重新改包） |
@@ -27,4 +29,4 @@
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `depends.sheep.api`（虚拟内置 API）；PC 使用实际 `sheep-api.jar` |
 | PC / Android 实机验收 | ✅ 已实机验证 | ✅ 已实机验证 | 作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录） |
 
-> Android 端的修改工具与运行时位于独立仓库 `sheep-loader-android`；PC 发布包只包含桌面端加载器。详见手机端仓库的 `docs/MOBILE.md`。
+> Android 端的修改工具与运行时位于同一仓库 `sheep-loader-android`；PC 发布包只包含桌面端加载器。详见[安卓端指南](MOBILE.md)。

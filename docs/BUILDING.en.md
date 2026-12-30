@@ -1,0 +1,141 @@
+[中文](BUILDING.md) | [English](BUILDING.en.md)
+
+# Build and Source Guide (0.9.6)
+
+## 1. Building and packaging
+
+- **JDK**: **JDK 17 LTS** is recommended (CI uses Temurin 17); the bytecode target is Java 8 (`maven.compiler.release=8`), and newer JDKs usually work too.
+- **Maven**: use the bundled Maven Wrapper (`./mvnw`, Maven 3.9.11); no system Maven installation is required.
+- **Python 3**: used for the release guard, release zip/checksum generation, and API function-table generation.
+- **Android tools (full mobile package/Maven compilation only)**: Android SDK (`d8`, `android.jar`) and the libGDX 1.12.1 core jar. `sheep-mobile-runtime/pom.xml` defaults to `/opt/android-sdk/platforms/android-36/android.jar`; if the SDK is elsewhere, override with `-Dandroid.jar=/path/to/android.jar` (CI workflows detect it automatically).
+- `./mvnw clean test` does not require preinstalled game files or game classes. `sheep-api` and Mixin examples disable the Sponge Mixin annotation processor via Maven Compiler `<proc>none</proc>` (that processor auto-discovers and requires target game classes and is only used for obfuscation mapping); runtime Mixin is unaffected, and target/contract validation is handled by optional offline fixture tests.
+
+```bash
+cd sheep-loader-android
+./mvnw clean test                # clean build + all unit tests (PC shared modules + mobile runtime + patcher offline tests)
+bash scripts/package.sh          # compile core/api/runtime → generate runtime.dex → mvn package → assemble release/sheep-loader-0.9.6 → release guard → generate zip/checksum files
+bash scripts/package.sh --pc-only  # optional: build only PC shared baseline modules (no DEX, no mobile jar or docs/MOBILE.md)
+python3 scripts/generate-api-html.py          # regenerate site/sheep-api/ function-table pages and api-contract.json
+python3 scripts/generate-api-html.py --check  # verify committed site matches source (run in CI)
+```
+
+### Offline game fixture tests (optional)
+
+`HookTransformerTest`, `AdapterGeneratorTest`, and `GameContractTest` run automatically when game builds exist at default paths; otherwise JUnit marks them skipped. In other environments, use environment variable `SHEEP_TEST_GAME_FIXTURES` or system property `-Dsheep.test.game.fixtures=<path1>:<path2>` (Windows uses `;`, commas are also supported) to point to lawfully owned `aoh3.exe` / `game.jar` files. If the variable is explicitly set but no readable files exist, tests fail instead of silently skipping. **Never commit game files to the repository.**
+
+The site version is read from `API_VERSION` in `sheep-core/.../Adapter.java` (falling back to `LOADER_VERSION`/pom); generated content contains no current timestamp or git commit ID, so it is reproducible. Regenerate and commit the site after adding APIs or changing the platform matrix.
+
+Environment variables used by `build-mobile-runtime.sh` (auto-detected where possible):
+
+- `ANDROID_HOME` / `ANDROID_SDK_ROOT` (default `/opt/android-sdk`), or specify `D8` and `ANDROID_JAR` directly;
+- `GDX_JAR`: defaults to searching for `gdx-1.12.1.jar` under `~/.m2/repository/com/badlogicgames/gdx/gdx`;
+- `D8_XMX`: optional, passed through as `d8 -JXmx...`.
+
+Script outputs `sheep-mobile-patcher/src/main/resources/sheep/mobile/runtime.dex` and `build/` are in `.gitignore` and are not committed; `scripts/package.sh` regenerates them every time.
+
+Modules:
+
+| Module | Purpose |
+|---|---|
+| `sheep-core` | Shared pure Java core: overlay/JSON patches/ModResolver/GameHooks/Adapter/logging |
+| `sheep-loader` | Agent, Mixin integration, core hooks, overlay, mod resolution, adapter resources |
+| `sheep-api` | API mod (events/accessors/UI/Mixins; mobile runtime reuses its non-Mixin classes) |
+| `sheep-installer` | Install/doctor/uninstall + launch script templates + PC GUI manager (including mobile tab) |
+| `sheep-mobile-runtime` | Mobile runtime (Android permissions/shared directory/DEX loading/hook bridge), compiled to DEX |
+| `sheep-mobile-patcher` | Desktop patching tool (CLI + Swing GUI + APK repackaging/signing + `pack-mod`), embedding runtime DEX |
+| `examples/example-code-mod` | PC API example depending on sheep-api (source repo only, not in release packages) |
+| `examples/example-mixin-mod` | Pure Mixin example (source repo only) |
+| `examples/example-data-mod` | Data patch example (source repo only) |
+| `examples/example-rules-mod` | Declarative JSON rules example (source repo only) |
+| `examples/example-script-mod` | Nashorn script example (source repo only, PC) |
+| `examples/example-mobile-code-mod` | Mobile DEX code mod example (source repo only; convert with `mobile pack-mod`) |
+| `examples/example-mobile-data-mod` | Mobile data mod example (source repo only) |
+| `runtime-libs/` | Mixin/ASM runtime libraries packaged into `payload/lib/` |
+| `adapters/` | Version adapter JSON files |
+| `site/sheep-api/` | Offline API function-table pages and contract JSON generated by the generator |
+
+For third-party notices see [third-party notices](THIRD_PARTY.en.md). For mobile usage and on-device testing see the [Android guide](MOBILE.en.md).
+
+### Mobile-specific build/test commands
+
+```bash
+# compile only shared core/API/runtime and run mobile runtime unit tests
+./mvnw -q -T1 -pl sheep-mobile-runtime -am test
+
+# regenerate runtime DEX separately (requires compile first to generate target/classes for sheep-core/sheep-api/sheep-mobile-runtime)
+./mvnw -q -T1 -pl sheep-mobile-runtime -am compile
+bash scripts/build-mobile-runtime.sh
+
+# optional: run patcher integration test against a real APK (slow, repackage about 780MB; requires user-supplied inner APK)
+./mvnw -q -T1 -pl sheep-mobile-patcher -am test -Dsheep.test.apk=/path/to/inner.apk
+```
+
+In resource-constrained environments, limit CPU/heap (example): `taskset -c 0,1 env MAVEN_OPTS="-Xmx1536m -XX:ActiveProcessorCount=2" ./mvnw -q -T1 ...`.
+
+---
+
+## 2. Obtaining `runtime-libs/` (not committed to source control)
+
+`runtime-libs/` contains third-party Mixin/ASM jars under their own licenses and is not included in the source repository. Before running `scripts/package.sh`, place the following 6 files there (the script checks completeness and reports missing items):
+
+```text
+runtime-libs/
+├─ sponge-mixin-0.15.5.jar      # net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+├─ asm-9.6.jar                  # org.ow2.asm:asm:9.6
+├─ asm-tree-9.6.jar
+├─ asm-commons-9.6.jar
+├─ asm-util-9.6.jar
+└─ asm-analysis-9.6.jar
+```
+
+How to obtain them (requires access to Maven Central and FabricMC Maven):
+
+```bash
+cd sheep-loader-android   # repository root
+mkdir -p runtime-libs
+./mvnw -q dependency:get -Dartifact=net.fabricmc:sponge-mixin:0.15.5+mixin.0.8.7
+cp "$HOME/.m2/repository/net/fabricmc/sponge-mixin/0.15.5+mixin.0.8.7/sponge-mixin-0.15.5+mixin.0.8.7.jar" \
+   runtime-libs/sponge-mixin-0.15.5.jar
+for a in asm asm-tree asm-commons asm-util asm-analysis; do
+  ./mvnw -q dependency:get -Dartifact=org.ow2.asm:$a:9.6
+  cp "$HOME/.m2/repository/org/ow2/asm/$a/9.6/$a-9.6.jar" runtime-libs/
+done
+```
+
+You can also copy these 6 jars directly from `payload/lib/` in an existing local 0.9.6 release package into `runtime-libs/`. See [third-party notices](THIRD_PARTY.en.md) for detailed dependencies and licenses.
+
+---
+
+## 3. Release verification
+
+The release guard `scripts/verify-release.py` checks all files/apk/jar: rejects game directories, game classes under `aoc/**`/`com/badlogic/**`, game assets such as images/audio/fonts, and unauthorized `.apk`/`.dex`; only whitelisted third-party runtime libraries (`org/spongepowered/**`, `org/objectweb/asm/**`) are allowed, and it verifies that `sheep-mobile-patcher.jar` embeds `sheep/mobile/runtime.dex`. Full packaging also requires `docs/MOBILE.md` and `sheep-mobile-patcher.jar`; `--pc-only` skips these two checks. Release packages must not contain `examples/`; all `docs/*.md` files are copied into the release package, so documentation internal links use repository-relative paths.
+
+After the guard passes, `scripts/package.sh` automatically invokes `scripts/make_release_archive.py` (Python standard library only; no system `zip` command required) to generate in `release/`:
+
+- Full mode: `sheep-loader-android-0.9.6.zip` + `.sha256` and `sheep-loader-android-0.9.6-src.zip` + `.sha256`
+- `--pc-only` mode: `sheep-loader-0.9.6-pc-only.zip` + `.sha256` and `sheep-loader-0.9.6-pc-only-src.zip` + `.sha256`
+
+Main layout:
+
+```text
+release/sheep-loader-0.9.6/
+├─ sheep-installer.jar / sheep-mobile-patcher.jar
+├─ install.bat|sh / uninstall.bat|sh / README.md / LICENSE* / VERSION
+├─ payload/{loader,api,lib,adapters}/...
+└─ docs/*.md
+```
+
+## 4. Continuous integration
+
+The GitHub Actions workflow is `.github/workflows/ci.yml`; on JDK 17 it runs `./mvnw -B clean test`, the site `--check`, and a full release package build validation to ensure a clean source tree builds and generated content stays in sync.
+
+## 5. Release process (GitHub Releases)
+
+`release/` is only a local and CI packaging output directory (ignored by `.gitignore`); official assets are distributed through GitHub Releases. `.github/workflows/release.yml` runs when a `v*` tag is pushed or manually dispatched (with an existing tag):
+
+1. Verify the tag matches the Maven version;
+2. On JDK 17 + Android SDK, run `./mvnw -B clean test` and the site `--check`;
+3. Prepare `runtime-libs/` and libGDX dependencies, run `scripts/package.sh`, and verify `.sha256`;
+4. Create/update the GitHub Release and upload `sheep-loader-android-<version>.zip` (with `.sha256`) and `sheep-loader-android-<version>-src.zip` (with `.sha256`).
+
+Do not commit archives from `dist/` or `release/` to git.

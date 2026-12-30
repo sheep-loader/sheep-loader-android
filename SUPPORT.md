@@ -1,20 +1,20 @@
-# Support
+[中文](SUPPORT.md) | [English](SUPPORT.en.md)
 
-## Getting help
+# 支持
 
-1. Read the [README](README.md) and the documentation under `docs/` (if present).
-2. Check the latest release assets and `.sha256` files on
-   [GitHub Releases](https://github.com/sheep-loader/sheep-loader-android/releases).
-3. Search existing [Issues](https://github.com/sheep-loader/sheep-loader-android/issues) before opening a new one.
-4. Open a bug report or feature request using the issue templates and include:
-   - project version, release asset name, and relevant environment details;
-   - exact steps to reproduce and expected/actual behavior;
-   - relevant logs with personal paths and secrets removed.
-5. For security reports, follow [SECURITY.md](SECURITY.md) instead of opening a
-   public issue.
+## 获取帮助
 
-## Not supported
+1. 阅读[自述文档](README.md)以及 `docs/` 下的文档（如有）。
+2. 查看 [GitHub Releases](https://github.com/sheep-loader/sheep-loader-android/releases) 上的最新发布资产与 `.sha256` 文件。
+3. 创建新 Issue 前，先搜索已有的 [Issues](https://github.com/sheep-loader/sheep-loader-android/issues)。
+4. 使用 Issue 模板提交缺陷报告或功能请求，并包含：
+   - 项目版本、发布资产名称与相关环境信息；
+   - 精确的复现步骤以及期望行为/实际行为；
+   - 移除个人路径和敏感信息后的相关日志。
+5. 安全报告请按[安全策略](SECURITY.md)处理，不要创建公开 Issue。
 
-- Redistributing game files, modified game binaries, or paid content.
-- Bypassing license checks, third-party DRM, or required attribution notices.
-- Issues caused by unrelated third-party mods or edited release archives.
+## 不在支持范围
+
+- 再分发游戏文件、修改后的游戏二进制或付费内容。
+- 绕过许可证校验、第三方数字版权管理或必需的署名声明。
+- 由无关第三方 Mod 或经过编辑的发布归档导致的问题。

@@ -1,3 +1,5 @@
+[中文](BUILDING.md) | [English](BUILDING.en.md)
+
 # 构建与源码说明（0.9.6）
 
 ## 1. 构建与打包
@@ -19,7 +21,7 @@ python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码�
 
 ### 离线游戏 fixture 测试（可选）
 
-`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为 skipped。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
+`HookTransformerTest`、`AdapterGeneratorTest` 与 `GameContractTest` 在默认路径存在游戏构建时会自动执行；否则 JUnit 会标记为跳过。其他环境可用环境变量 `SHEEP_TEST_GAME_FIXTURES` 或系统属性 `-Dsheep.test.game.fixtures=<路径1>:<路径2>`（Windows 用 `;`，也支持逗号分隔）指定合法持有的 `aoh3.exe` / `game.jar`。若显式设置了该变量但没有任何可读文件，测试会失败而不是静默跳过。**不要将游戏文件提交到仓库。**
 
 站点版本号从 `sheep-core/.../Adapter.java` 的 `API_VERSION`（回退 `LOADER_VERSION`/pom）读取，生成内容不包含当前时间或 git 提交号，因此可复现；新增 API/修改平台矩阵后请重新生成并提交站点。
 
@@ -36,8 +38,8 @@ python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码�
 | 模块 | 作用 |
 |---|---|
 | `sheep-core` | 共享纯 Java 核心：overlay/JSON 补丁/ModResolver/GameHooks/Adapter/日志 |
-| `sheep-loader` | Agent、Mixin 集成、核心 Hook、覆盖层、mod 解析、适配器资源 |
-| `sheep-api` | API mod（事件/访问器/UI/Mixins；手机运行时复用其非 Mixin 类） |
+| `sheep-loader` | Agent、Mixin 集成、核心 Hook、覆盖层、Mod 解析、适配器资源 |
+| `sheep-api` | API Mod（事件/访问器/UI/Mixins；手机运行时复用其非 Mixin 类） |
 | `sheep-installer` | 安装/体检/卸载 + 启动脚本模板 + PC 图形管理器（含手机端页签） |
 | `sheep-mobile-runtime` | 手机运行时（Android 权限/公共目录/DEX 加载/Hook 桥接），编译为 DEX |
 | `sheep-mobile-patcher` | 桌面修改工具（CLI + Swing GUI + APK 重打包/签名 + `pack-mod`），内嵌运行时 DEX |
@@ -52,7 +54,7 @@ python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码�
 | `adapters/` | 版本适配器 JSON |
 | `site/sheep-api/` | 由生成器输出的离线 API 函数表网页与契约 JSON |
 
-第三方声明见 [THIRD_PARTY.md](THIRD_PARTY.md)。手机端使用与真机测试步骤见 [MOBILE.md](MOBILE.md)。
+第三方声明见[第三方声明](THIRD_PARTY.md)。手机端使用与真机测试步骤见[安卓端指南](MOBILE.md)。
 
 ### 手机端细项构建/测试命令
 
@@ -100,7 +102,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.9.6 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+也可以直接从本机已有的 0.9.6 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见[第三方声明](THIRD_PARTY.md)。
 
 ---
 
@@ -123,15 +125,15 @@ release/sheep-loader-0.9.6/
 └─ docs/*.md
 ```
 
-## 4. CI
+## 4. 持续集成
 
 GitHub Actions 工作流位于 `.github/workflows/ci.yml`，在 JDK 17 上运行 `./mvnw -B clean test`、站点 `--check` 与完整发布包构建验证，确保干净源码目录可构建且生成内容不漂移。
 
 ## 5. 发布流程（GitHub Releases）
 
-`release/` 仅作为本地与 CI 的打包输出目录（已被 `.gitignore` 忽略），正式资产通过 GitHub Releases 分发。`.github/workflows/release.yml` 会在推送 `v*` tag 或手动触发（填写已有 tag）时：
+`release/` 仅作为本地与 CI 的打包输出目录（已被 `.gitignore` 忽略），正式资产通过 GitHub Releases 分发。`.github/workflows/release.yml` 会在推送 `v*` 标签或手动触发（填写已有标签）时：
 
-1. 校验 tag 与 Maven 版本一致；
+1. 校验标签与 Maven 版本一致；
 2. 在 JDK 17 + Android SDK 环境运行 `./mvnw -B clean test` 与站点 `--check`；
 3. 准备 `runtime-libs/` 与 libGDX 依赖，执行 `scripts/package.sh` 并校验 `.sha256`；
 4. 创建/更新 GitHub Release，上传 `sheep-loader-android-<version>.zip`（含 `.sha256`）与 `sheep-loader-android-<version>-src.zip`（含 `.sha256`）。

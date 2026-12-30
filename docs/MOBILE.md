@@ -1,8 +1,10 @@
+[中文](MOBILE.md) | [English](MOBILE.en.md)
+
 # Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.6
 
 Sheep Mobile 由两部分组成：
 
-1. **修改工具（对外分发的唯一产物）**：`sheep-mobile-patcher.jar`，在桌面 CLI / GUI 中读取**用户自己提供的** APK，在本地生成一个已经注入运行时的新 APK 并重新签名。
+1. **修改工具（对外分发的唯一产物）**：`sheep-mobile-patcher.jar`，在桌面命令行/图形界面中读取**用户自己提供的** APK，在本地生成一个已经注入运行时的新 APK 并重新签名。
 2. **手机运行时**：编译为 `sheep-mobile-runtime.dex`，嵌入修改工具并在改包时作为 `classes2.dex`（或下一个 `classesN.dex`）写入输出 APK。
 
 > 发布包**只包含工具和运行时**，不包含任何 APK、游戏类、游戏资源或改好的成品 APK。工具不会修改输入 APK（输出必须另存）；请只对自己合法拥有的游戏 APK 使用。
@@ -11,35 +13,35 @@ Sheep Mobile 由两部分组成：
 
 ## 1. 快速开始
 
-### 1.0 独立 GUI（0.9.0）
+### 1.0 独立图形界面（0.9.0）
 
-直接运行（不带参数或 `gui`）会打开独立的 Swing 图形界面；在无桌面环境下自动回退到 CLI 用法：
+直接运行（不带参数或 `gui`）会打开独立的 Swing 图形界面；在无桌面环境下自动回退到命令行用法：
 
 ```bash
 java -jar sheep-mobile-patcher.jar gui
 java -jar sheep-mobile-patcher.jar          # 桌面上等价于 gui
 ```
 
-GUI 功能：
+图形界面功能：
 
-- 选择原始 APK、输出 APK、手机 mod 目录、可选 keystore/密码/alias（留空使用默认 `~/.sheep/mobile/keystore.p12`）；
-- **1. Check compatibility**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
-- **2. Patch APK & sign**：后台线程执行改包与 v2 签名，完成后列出安装/授权/mod/log 步骤；
-- **Convert mod JAR -> DEX**：调用 `pack-mod` 将 JVM 代码 mod 转为 DEX jar；
-- **Open key folder**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
-- 原 APK 永不被修改；失败/不兼容（PairIP active、已改过、缺必需 Hook）会阻止继续并在日志区显示原因。
+- 选择原始 APK、输出 APK、手机 Mod 目录、可选密钥库/密码/别名（留空使用默认 `~/.sheep/mobile/keystore.p12`）；
+- **1. 检查兼容性**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
+- **2. 改包并签名**：后台线程执行改包与 v2 签名，完成后列出安装/授权/Mod/日志步骤；
+- **转换 Mod JAR -> DEX**：调用 `pack-mod` 将 JVM 代码 Mod 转为 DEX jar；
+- **打开密钥目录**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
+- 原 APK 永不被修改；失败/不兼容（PairIP 仍启用、已改过、缺少必需 Hook）会阻止继续并在日志区显示原因。
 
 ### 1.1 检测 APK 兼容性
 
 ```bash
 java -jar sheep-mobile-patcher.jar info <游戏.apk>
-# 或安装后通过 CLI：
+# 或安装后通过命令行：
 java -jar sheep-mod/.sheep/bin/sheep-cli.jar mobile info <游戏.apk>
 ```
 
 检查内容：包名/版本、DEX 数量与类数、PairIP 状态、33 个 Hook 目标是否齐全、是否已经打过补丁。要修改的 APK 必须满足：
 
-- 是 Age of History 3（`age.of.history3.lukasz.jakowski`）的完整 APK（v1.035 已验证）；
+- 是《文明时代 3》（`age.of.history3.lukasz.jakowski`）的完整 APK（v1.035 已验证）；
 - **PairIP 的完整性校验已失效**（`SignatureCheck.verifyIntegrity` 为空返回、`VMRunner.invoke` 返回 null）。对仍启用 PairIP 的官方 APK 重新签名会导致其启动失败，工具会直接拒绝并说明原因，不负责绕过 Google 许可；
 - 必需 Hook `AA_Game.create()V` 与 `FileManager.loadFile(String)` 存在（可选 Hook 缺失只记录、不阻止修改）。
 
@@ -54,12 +56,12 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 | 选项 | 说明 |
 |---|---|
 | `-o, --output <apk>` | 输出路径；默认 `<输入>-sheep.apk`；不允许与输入相同 |
-| `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有 keystore；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
-| `--mod-dir <path>` | 手机上的 mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
+| `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有密钥库；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
+| `--mod-dir <path>` | 手机上的 Mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
 | `--permission <android.permission.NAME>` | 可重复；把 Mod 可能声明的额外权限写入改包后的 `AndroidManifest.xml`（如 `--permission android.permission.CAMERA`）；`sheep-cli mobile patch` 同样支持并转发 |
-| `--hook <owner#method(descriptor)>` | 可重复；为任意可 Hook 方法生成通用 smali wrapper（`GenericSmaliPatcher`），运行时走 `MethodHooks` 分发 |
+| `--hook <owner#method(descriptor)>` | 可重复；为任意可 Hook 方法生成通用 smali 包装器（`GenericSmaliPatcher`），运行时走 `MethodHooks` 分发 |
 | `--hook-file <json>` | 从 JSON 读取 Hook 目标：字符串数组、`{"hooks":[...]}` 或 `index-apk` 导出的索引（默认选择 `"hook": true` 的方法） |
-| `--hook-all-hookable` | 使用索引/文件中的全部 `"hookable": true` 方法生成 wrapper（不指定 `--hook`/`--hook-file` 时不会启用） |
+| `--hook-all-hookable` | 使用索引/文件中的全部 `"hookable": true` 方法生成包装器（不指定 `--hook`/`--hook-file` 时不会启用） |
 | `--dry-run` | 只做检查，不写输出 |
 
 输出 APK 会：
@@ -82,46 +84,46 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
   --hook-file hooks.json
 ```
 
-- ART 不能在运行时修改游戏类，因此新增方法 Hook 需要在改包阶段通过 `--hook` / `--hook-file` / 索引批量选项生成 wrapper；生成后的 wrapper 调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时统一由 `MethodHookBridge` → `MethodHooks` 分发，不需要改 Loader Java 代码，也不需要重写 patcher 模板。
-- `index-apk` 输出 `schema: 1`、`kind: "android-apk"`、包名/版本、PairIP/包信息、每个类的 `methods`（`name/desc/key/static/abstract/native/constructor/hookable/capabilities`）与 `fields`。`diff-index` 输出 added/removed/changed 方法/字段，用于游戏更新后快速发现签名漂移。
+- ART 不能在运行时修改游戏类，因此新增方法 Hook 需要在改包阶段通过 `--hook` / `--hook-file` / 索引批量选项生成包装器；生成的包装器调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时统一由 `MethodHookBridge` → `MethodHooks` 分发，不需要改加载器 Java 代码，也不需要重写 patcher 模板。
+- `index-apk` 输出 `schema: 1`、`kind: "android-apk"`、包名/版本、PairIP/包信息、每个类的 `methods`（`name/desc/key/static/abstract/native/constructor/hookable/capabilities`）与 `fields`。`diff-index` 输出新增/移除/变更的方法与字段，用于游戏更新后快速发现签名漂移。
 - `--hook-file` 支持：`["owner#method(desc)"]`、`{"hooks":["owner#method(desc)"]}`，或直接传入 `index-apk` 的索引 JSON。索引模式下默认只选择带 `"hook": true` 的方法；配合 `--hook-all-hookable` 会选取所有 `"hookable": true` 的方法。
-- 运行时启动时自动读取手机 `sheep-mod/.sheep/method-index.json` 作为 `MethodHooks` 元数据（与方法索引相同格式）；缺失时仅按完整描述符选择器工作。`MobileHooks` 的 `Save_1` wrapper 现在在 `.catchall` 中触发 `onSaveFailed` 后重新抛出原异常，对应 `SaveDataEvent.SAVE_FAILURE`。
-- 改包时还会自动附加内置 **原生结算 Hook 事件目录**（`SettlementHookCatalog` 的 30 个入口：经济/财政/科研/建设/军队到达/伤亡/灭国/投降/胜负）作为**可选** generic wrapper；APK 中缺失的入口跳过并写入 notes，不会导致改包失败。脚本/规则/Java 通过 `EconomySettlementEvent`、`FinanceSettlementEvent`、`ResearchSettlementEvent`、`ConstructionSettlementEvent`、`ArmyArrivalEvent`、`CasualtyEvent`、`CountryEliminatedEvent`、`SurrenderEvent`、`VictoryDefeatEvent` 或小写事件名订阅；之前已打好的 0.9.6 补丁 APK 需要重新改包才会包含这些 wrapper。
+- 运行时启动时自动读取手机 `sheep-mod/.sheep/method-index.json` 作为 `MethodHooks` 元数据（与方法索引相同格式）；缺失时仅按完整描述符选择器工作。`MobileHooks` 的 `Save_1` 包装器现在在 `.catchall` 中触发 `onSaveFailed` 后重新抛出原异常，对应 `SaveDataEvent.SAVE_FAILURE`。
+- 改包时还会自动附加内置**原生结算 Hook 事件目录**（`SettlementHookCatalog` 的 30 个入口：经济/财政/科研/建设/军队到达/伤亡/灭国/投降/胜负）作为**可选**通用包装器；APK 中缺失的入口跳过并写入 notes，不会导致改包失败。脚本/规则/Java 通过 `EconomySettlementEvent`、`FinanceSettlementEvent`、`ResearchSettlementEvent`、`ConstructionSettlementEvent`、`ArmyArrivalEvent`、`CasualtyEvent`、`CountryEliminatedEvent`、`SurrenderEvent`、`VictoryDefeatEvent` 或小写事件名订阅；之前已打好的 0.9.6 补丁 APK 需要重新改包才会包含这些包装器。
 - `MapView`、`UiInput`、`GameObject`、`SaveData`、`ScenarioEditor`、`Ufms` 均随共享 `sheep-api` 基线进入手机运行时；其中 `MapCamera` 仅新游戏构建提供，旧 APK 上 `MapView` 安全返回 `NaN/null/默认值`。
 
-**安装前必须卸载旧版**（签名密钥不同；官方版或其它 testkey 改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。
+**安装前必须卸载旧版**（签名密钥不同；官方版或其它测试密钥改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。
 
 ### 1.3 安装并授权
 
 1. 把输出 APK 传到手机并安装。
-2. 首次启动会弹出提示并跳转到“所有文件访问权限”设置页（Android 11+）；打开《历史时代3》的开关后返回游戏。Android 8–10 会请求普通存储权限。
+2. 首次启动会弹出提示并跳转到“所有文件访问权限”设置页（Android 11+）；打开《文明时代 3》的开关后返回游戏。Android 8–10 会请求普通存储权限。
 3. 如果返回时游戏已经启动，会提示“已获得存储权限，请重新启动游戏以加载 Mod”；重新打开一次即可。
-4. 未授权时加载器安静降级：游戏原样运行，不加载任何 mod，不会崩溃。
+4. 未授权时加载器安静降级：游戏原样运行，不加载任何 Mod，不会崩溃。
 
-### 1.4 公共 mod 目录
+### 1.4 公共 Mod 目录
 
 ```text
 /storage/emulated/0/sheep-mod/
-├─ <mod-id>/mod.json                  # 数据 mod 文件夹
+├─ <mod-id>/mod.json                  # 数据 Mod 文件夹
 ├─ <mod-id>/android-permissions.json  # 可选：embeddedCode.dex Mod 的 Android 权限声明
 ├─ <mod-id>/patches/...               # JSON 补丁
 ├─ <mod-id>/game/...  map/...  ui/... # 覆盖文件（游戏内相对路径）
-├─ <name>.jar                         # DEX 代码 mod（内含 mod.json + classes.dex，可选 lib/*.dex）
+├─ <name>.jar                         # DEX 代码 Mod（内含 mod.json + classes.dex，可选 lib/*.dex）
 ├─ sheep-mobile.properties            # 可选：safeMode=true / disabledMods=id1,id2
 ├─ config.json                        # 可选：与桌面相同的 disabled / order（兼容）
 └─ .sheep/
    ├─ logs/latest.log                 # 运行日志
    ├─ cache/overlay/                  # 合并后的临时文件
-   └─ config/<mod-id>/                # 每个 mod 的配置目录
+   └─ config/<mod-id>/                # 每个 Mod 的配置目录
 ```
 
 - 识别规则与桌面一致：`sheep-mod/` 下只识别**含 `mod.json` 的文件夹**和**严格以 `.jar` 结尾的文件**；`xxx.jar.bak`、`xxx.jar.disabled` 等不会被识别。
-- 数据 mod 的 `mod.json` 使用 `schemaVersion: 3`，并通过 `"environment": "android"`（或 `"*"`）声明手机可用；`"environment": "pc"` 的桌面专属 mod 不会在手机加载（平台跳过不记为错误）。不再使用旧 `game` 构建通配符或 `loaderApi`/`dependencies` 顶层字段。
+- 数据 Mod 的 `mod.json` 使用 `schemaVersion: 3`，并通过 `"environment": "android"`（或 `"*"`）声明手机可用；`"environment": "pc"` 的桌面专属 Mod 不会在手机加载（平台跳过不记为错误）。不再使用旧 `game` 构建通配符或 `loaderApi`/`dependencies` 顶层字段。
 - 覆盖与补丁同时通过 `Gdx.files.internal(...)` 和 `FileManager.loadFile(...)` 生效；原 APK 内资源只读，不会被写回。
 
-### 1.5 代码 mod 与 pack-mod
+### 1.5 代码 Mod 与 pack-mod
 
-手机上的代码 mod 必须是 **DEX jar**（`mod.json` + `classes.dex`，可选 `classes2.dex`）。用同一份 `sheep-api` 源码编译出来的普通 JVM mod jar 可用工具转换：
+手机上的代码 Mod 必须是 **DEX jar**（`mod.json` + `classes.dex`，可选 `classes2.dex`）。用同一份 `sheep-api` 源码编译出来的普通 JVM Mod jar 可用工具转换：
 
 ```bash
 java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
@@ -129,24 +131,24 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机运行时内置 `sheep-api` 0.9.6 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
+- 手机运行时内置 `sheep-api` 0.9.6 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 Mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
-- 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
-- 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
-- **嵌入 DEX 按需执行（`custom.sheep.embeddedCode.dex`）**：Mod 可在 `mod.json` 的 `custom.sheep` 中显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
-- **Android 权限声明（`android-permissions.json`）**：声明了 `embeddedCode.dex` 的 Mod 可在 Mod 根目录（目录 Mod 根部或 JAR 根部条目）放置 `android-permissions.json`，例如 `{"permissions":["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"]}`。加载器解析时校验格式与权限名，启动时汇总所有启用 Mod 的声明，对改包 APK Manifest 中已声明但尚未授予的权限通过游戏 Activity 请求；未在 Manifest 声明的权限会警告跳过，未声明 `embeddedCode.dex` 却带该文件的 Mod 会被禁用。`INTERNET`/`ACCESS_NETWORK_STATE` 已由 patcher 默认加入 Manifest；其它危险权限（如 `CAMERA`）需用 `patch --permission android.permission.CAMERA` 对**原始 APK** 重新改包（旧版 patched APK 不含联网等新默认权限，也需要重新改包）。权限是应用级能力，不按 Mod 隔离；详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Android 权限声明一节。
-- **归档 Mod（`custom.sheep.encryptedArchive` / `sheep-crypt-v1`）**：把 `sheep-crypto-android.jar` 放入 `sheep-mod/` 后，可由工具生成只含明文 `mod.json`（`custom.sheep.encryptedArchive`、`depends.sheep.crypto`）与 `sheep.cipher/payload.zip` 的归档 Mod；加载器会在 overlay/DEX 加载前通过解密 Mod 向密钥服务器校验 token、获取随机 DEK 并逐文件解密，解密后的资源与 DEX 分别进入 overlay 和 `InMemoryDexClassLoader`。改包 APK 需要 `INTERNET` 权限（当前 patcher 默认已加入），启动时会同步等待密钥服务器响应（默认超时 15 秒）；第一版不支持加密 Mixin/嵌套 JAR/embeddedCode/android-permissions。详见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 `custom.sheep.encryptedArchive` 一节与 `sheep-crypto` 工程 README。
+- 单个代码 Mod 初始化失败只记录错误并跳过，不影响其它 Mod 与游戏本体。
+- 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 Mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 Mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
+- **嵌入 DEX 按需执行（`custom.sheep.embeddedCode.dex`）**：Mod 可在 `mod.json` 的 `custom.sheep` 中显式声明 `"embeddedCode": {"dex":"lib/helper.dex","entry":"com.example.Helper","method":"main"}`，把 `.dex` 放在 Mod 目录/JAR 中；运行时用 `InMemoryDexClassLoader`（父加载器为 Mod 自己的 DEX 加载器）执行，但**只有 Mod 代码调用 `LoaderContext.runEmbeddedCode(args...)` 时才会执行**，不会自动运行。未声明、路径/格式错误或只声明 `jar` 的 Mod 会在解析阶段被拒绝或调用抛异常；详见 [Mod 格式](MOD_FORMAT.md) 的 Embedded code 一节。加载器只检查 `dex\n` 文件头与声明，不沙箱化嵌入代码，只应对可信 Mod 使用。
+- **Android 权限声明（`android-permissions.json`）**：声明了 `embeddedCode.dex` 的 Mod 可在 Mod 根目录（目录 Mod 根部或 JAR 根部条目）放置 `android-permissions.json`，例如 `{"permissions":["android.permission.INTERNET","android.permission.ACCESS_NETWORK_STATE"]}`。加载器解析时校验格式与权限名，启动时汇总所有启用 Mod 的声明，对改包 APK Manifest 中已声明但尚未授予的权限通过游戏 Activity 请求；未在 Manifest 声明的权限会警告跳过，未声明 `embeddedCode.dex` 却带该文件的 Mod 会被禁用。`INTERNET`/`ACCESS_NETWORK_STATE` 已由 patcher 默认加入 Manifest；其它危险权限（如 `CAMERA`）需用 `patch --permission android.permission.CAMERA` 对**原始 APK** 重新改包（旧版 patched APK 不含联网等新默认权限，也需要重新改包）。权限是应用级能力，不按 Mod 隔离；详见 [Mod 格式](MOD_FORMAT.md) 的 Android 权限声明一节。
+- **归档 Mod（`custom.sheep.encryptedArchive` / `sheep-crypt-v1`）**：把 `sheep-crypto-android.jar` 放入 `sheep-mod/` 后，可由工具生成只含明文 `mod.json`（`custom.sheep.encryptedArchive`、`depends.sheep.crypto`）与 `sheep.cipher/payload.zip` 的归档 Mod；加载器会在 overlay/DEX 加载前通过解密 Mod 向密钥服务器校验 token、获取随机 DEK 并逐文件解密，解密后的资源与 DEX 分别进入 overlay 和 `InMemoryDexClassLoader`。改包 APK 需要 `INTERNET` 权限（当前 patcher 默认已加入），启动时会同步等待密钥服务器响应（默认超时 15 秒）；第一版不支持加密 Mixin/嵌套 JAR/embeddedCode/android-permissions。详见 [Mod 格式](MOD_FORMAT.md) 的加密 Mod 一节与 `sheep-crypto` 工程自述。
 
-0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
+0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` 覆盖层热重载、`LoaderContext.readResource()` 每 Mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认 CJK 字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。
+0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认中文字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。
 
 ### 1.6 图形管理器
 
-`sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端 / Mobile (Android)”页签：
+`sheep-manager`（`java -jar sheep-installer.jar gui`）新增“手机端”页签：
 
-- 选择游戏 APK、输出 APK、手机公共 mod 目录、可选 keystore 与密码；
-- 一键执行“检测兼容性 / 生成修改版 APK / 转换 mod jar”；
+- 选择游戏 APK、输出 APK、手机公共 Mod 目录、可选密钥库与密码；
+- 一键执行“检测兼容性 / 生成修改版 APK / 转换 Mod jar”；
 - 修改工具在独立子进程中运行（默认 `-Xmx1g`，可用 `-Dsheep.mobile.heap=2g` 调整），结果显示在页签日志区。
 
 ---
@@ -180,10 +182,10 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | Mixin / ASM 任意字节码注入 | ✅ | ❌ | PC Agent + Mixin；ART 不支持运行时类转换，Android 遇到生效 Mixin 配置会拒绝该 Mod |
 | ASM 原生按钮注入（`NativeUi.addButton`） | ✅ | ❌ | 手机端可用共享 Scene2D `Ui` API |
 | Scene2D 自定义 UI（overlay / screen / 设置页） | ✅ | ✅ | 共享 API；手机端渲染与输入已纳入长时间实机验证 |
-| 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
+| 原生 UI 桥接 / Mod 管理器面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
 | 可取消事件 `.cancel()` | ✅ | ⚠️ | 手机端 `MobileHooks` 目前未完整接入可取消包装 |
 | 核心 Hook 覆盖 | ✅ 67 条 / 22 类 | ⚠️ 固定 33 个 DEX 包装点 | 新增 Hook 需重新打 APK / 更新运行时 DEX |
-| 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发 |
+| 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发；内置 30 个原生结算入口自动生成 wrapper（Android 为可选，旧补丁 APK 需重新改包） |
 | 原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留 | ✅ | ✅ | 共享 `sheep-api` 源码；`MapView` 在旧 APK 缺少 `MapCamera` 时安全降级 |
 | APK 索引与版本差异（`index-apk` / `diff-index`） | — | ✅ | 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移 |
 | overlay 数据热重载 `reloadData()` | ✅ | ✅ | 手机端可用；DEX 类不支持热重载 |
@@ -193,26 +195,26 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `depends.sheep.api`（虚拟内置 API）；PC 使用实际 `sheep-api.jar` |
 | PC / Android 实机验收 | ✅ 已实机验证 | ✅ 已实机验证 | 作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录） |
 
-**不支持**：Mixin / 任意 ASM 字节码 mod（ART 没有运行时类转换；`mod.json` 带生效 `mixins` 配置的 mod 会被拒绝并给出原因；仅声明 `environment: "pc"` 的 Mixin 在 Android 不生效）、嵌套 JAR（`jars` 会报 `pack-mod` 提示并禁用）、Nashorn JavaScript 脚本 mod（`custom.sheep.scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
+**不支持**：Mixin / 任意 ASM 字节码 Mod（ART 没有运行时类转换；`mod.json` 带生效 `mixins` 配置的 Mod 会被拒绝并给出原因；仅声明 `environment: "pc"` 的 Mixin 在 Android 不生效）、嵌套 JAR（`jars` 会报 `pack-mod` 提示并禁用）、Nashorn JavaScript 脚本 Mod（`custom.sheep.scripts` / `scriptSandbox` 仅桌面 JVM 可用，缺失脚本引擎时只记录错误并跳过）、ASM 生成的原生按钮注入（`NativeMenuButtonRegistry` 仅桌面可用；普通 Scene2D `Ui` API 仍可用）、桌面 Steam 相关分支（Android 上 `CFG.isDesktop()` 为 false，本来不会执行）。`EconomyIncomeEvent` 依赖的桌面 Mixin 未在手机端接入。
 
 ---
 
 ## 3. 运行与排错
 
 - 日志：`/storage/emulated/0/sheep-mod/.sheep/logs/latest.log`（上一轮在 `previous.log`），同时可用 `adb logcat -s SheepMobile` 查看关键提示。
-- 禁用 mod：在 `sheep-mobile.properties` 写 `disabledMods=mod.a,mod.b`；安全模式写 `safeMode=true`（仍初始化 API 并写日志，但不加载任何 mod、不安装覆盖层）。
+- 禁用 Mod：在 `sheep-mobile.properties` 写 `disabledMods=mod.a,mod.b`；安全模式写 `safeMode=true`（仍初始化 API 并写日志，但不加载任何 Mod、不安装覆盖层）。
 - 权限未授予：`.sheep/logs` 不会创建（公共目录不可写），看 logcat 或系统设置中的“所有文件访问权限”。
 - 修改 APK 后无法启动：
   1. 确认输入 APK 的 PairIP 已被停用（`info` 显示 `PairIP: neutralized`）；
   2. 确认已卸载旧版并用新密钥签名后的 APK 安装；
   3. 用 `--dry-run` 查看 Hook 报告；若输出日志都没有 `.sheep/logs`，检查存储权限。
-- 运行时失败不会让游戏崩溃：启动阶段任何异常都会被捕获，记录日志并进入“无 mod 原版模式”。
+- 运行时失败不会让游戏崩溃：启动阶段任何异常都会被捕获，记录日志并进入“无 Mod 原版模式”。
 
 ---
 
-## 4. 从源码构建（需要 Android SDK build-tools 与平台 android.jar）
+## 4. 从源码构建（需要 Android SDK 构建工具与平台 android.jar）
 
-更完整的模块表、`runtime-libs/` 获取方式与发布包校验见 [BUILDING.md](BUILDING.md)。
+更完整的模块表、`runtime-libs/` 获取方式与发布包校验见[构建说明](BUILDING.md)。
 
 环境变量 `ANDROID_HOME`（默认 `/opt/android-sdk`）或直接设置 `D8`、`ANDROID_JAR`、`GDX_JAR`。
 
@@ -234,7 +236,7 @@ taskset -c 0,1 env MAVEN_OPTS="-Xmx2g -XX:ActiveProcessorCount=2" \
   -Dsheep.test.apk=/path/to/inner.apk
 ```
 
-`scripts/package.sh` 会依次编译 core/api/runtime → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar` 与文档 → 运行发布守卫 → 生成发布 zip、源码 zip 与 `.sha256`。发布包**不包含任何示例/测试 mod**（`examples/` 仅保留在源码仓库，供开发调试）；需要示例时可自行用 `pack-mod` 转换源码仓库里的示例。
+`scripts/package.sh` 会依次编译核心/API/运行时 → 生成运行时 DEX → 打包全部模块 → 复制 `sheep-mobile-patcher.jar` 与文档 → 运行发布守卫 → 生成发布 zip、源码 zip 与 `.sha256`。发布包**不包含任何示例/测试 Mod**（`examples/` 仅保留在源码仓库，供开发调试）；需要示例时可自行用 `pack-mod` 转换源码仓库里的示例。
 
 发布守卫会检查：发布包内没有任何 `.apk`/游戏类/游戏资源，拒绝任何 `examples/`，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`，工具 jar 中不允许出现 `aoc/`、`com/badlogic/` 等游戏/引擎类。
 
@@ -257,7 +259,7 @@ cd "$HOME/sheep"
 ```
 
 - `info`、`patch --dry-run` 与 `pack-mod` 已在桌面以 Java 17 + `-Djava.awt.headless=true -Xmx1g` 验证；完整改包流程需按手机剩余内存/存储执行。
-- Termux 纯 CLI 环境不使用 `gui`；加 `-Djava.awt.headless=true` 避免尝试打开 Swing。
+- Termux 纯命令行环境不使用 `gui`；加 `-Djava.awt.headless=true` 避免尝试打开 Swing。
 - 输入 APK 放到 Termux 可读位置（例如 `~/storage/downloads/aoh3-anz.apk`，或先 `cp` 到 `$HOME`）。
 
 ### 5.2 检查、dry-run 与改包
@@ -290,9 +292,9 @@ termux-open ~/storage/downloads/aoh3-sheep.apk
 
 ### 5.3 存储、内存与签名注意
 
-- **磁盘空间**：输入 APK 约 742MB，输出约 739MB；改包期间还会产生 unsigned APK 与 smali 临时文件，建议 Termux 私有目录（`$HOME`）和共享存储合计留出 **至少 3GB 空闲**。`-Djava.io.tmpdir="$HOME/tmp"` 放在 Termux 私有目录，不要放到 `/sdcard`（FUSE 权限/性能较差）。
+- **磁盘空间**：输入 APK 约 742MB，输出约 739MB；改包期间还会产生未签名 APK 与 smali 临时文件，建议 Termux 私有目录（`$HOME`）和共享存储合计留出 **至少 3GB 空闲**。`-Djava.io.tmpdir="$HOME/tmp"` 放在 Termux 私有目录，不要放到 `/sdcard`（FUSE 权限/性能较差）。
 - **内存**：先试 `-Xmx1g`；如果出现 `OutOfMemoryError`，在手机内存允许时改为 `-Xmx1536m` 或 `-Xmx2g`，避免设置过大被 Android 后台查杀。
-- **签名密钥**：默认会通过 `keytool` 在 `$HOME/.sheep/mobile/keystore.p12` 生成密钥及 `keystore.properties`；**务必备份这两个文件**，否则以后无法覆盖安装同一工具生成的更新包。也可把桌面的 keystore 复制过来，或通过 `--ks`/`--ks-pass`/`--key-alias` 指定。
+- **签名密钥**：默认会通过 `keytool` 在 `$HOME/.sheep/mobile/keystore.p12` 生成密钥及 `keystore.properties`；**务必备份这两个文件**，否则以后无法覆盖安装同一工具生成的更新包。也可把桌面的密钥库复制过来，或通过 `--ks`/`--ks-pass`/`--key-alias` 指定。
 - **安装要求**：v2 重签名方案需要 Android 8.0+；默认密钥与原版不同，必须先卸载旧版并备份应用内存档。
 - 完整改包在 Termux 中的耗时取决于手机 CPU/存储（APK 约 742MB）；若失败请保留 `latest.log` 或错误输出并确认 `info` 预检通过。
 

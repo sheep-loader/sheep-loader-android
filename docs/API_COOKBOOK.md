@@ -1,8 +1,10 @@
-# Sheep API Cookbook（0.9.6）
+[中文](API_COOKBOOK.md) | [English](API_COOKBOOK.en.md)
 
-以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
+# Sheep API 示例集（0.9.6）
 
-## 1. 按 mod 隔离的配置
+以下片段均假定 Mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。完整接口参考见 [API 参考](API.md)。
+
+## 1. 按 Mod 隔离的配置
 
 ```java
 ModConfig cfg = SheepApi.config(ctx.mod().id(), "config.json");
@@ -13,20 +15,22 @@ if (!cfg.data().containsKey("enabled")) {
 ```
 
 - 文件位于 `sheep-mod/.sheep/config/<modId>/config.json`。
-- `SheepApi.config("config.json")` 只用于 `sheep.api` 自身配置，其他 mod 不要使用。
+- `SheepApi.config("config.json")` 只用于 `sheep.api` 自身配置，其他 Mod 不要使用。
 - `save()` 失败会抛出 `IllegalStateException`；不想处理异常时用 `trySave()`。
 
-## 2. 读取本 mod 的资源（不再与其他 mod 冲突）
+## 2. 读取本 Mod 的资源
 
 ```java
-byte[] icon = ctx.readResource("assets/icon.png");       // 仅本 mod 的 jar/目录
+byte[] icon = ctx.readResource("assets/icon.png");       // 仅本 Mod 的 jar/目录
 String json = new String(ctx.readResource("data/table.json"), StandardCharsets.UTF_8);
 
-// 或通过 ResourceManager 读取指定 mod（含其他 mod 的公开资源）
+// 或通过 ResourceManager 读取指定 Mod
 String other = SheepApi.resources().readModUtf8("some.other.mod", "lang/en.properties");
 ```
 
-## 3. 可取消事件（before hook）
+资源读取不会与其他 Mod 的同名资源冲突，并拒绝绝对路径与 `..`。
+
+## 3. 可取消事件（前置 Hook）
 
 ```java
 SheepApi.events().on(WarDeclareEvent.class, e -> {
@@ -84,7 +88,7 @@ SheepApi.actions().setVassalTributeLevel(lord, vassal, 2);
 ```
 
 - 所有动作必须在主线程调用；否则返回 `ok=false, reason="must be called on the game main thread"`。
-- `cancelAllRecruits` 现在只有在游戏方法实际调用成功时才返回 `ok=true`。
+- `cancelAllRecruits` 只有在游戏方法实际调用成功时才返回 `ok=true`。
 
 ## 6. 主线程调度
 
@@ -292,7 +296,7 @@ Sheep.on("warDeclare", function (e) {
 Sheep.scheduleSeconds(2, function () { Sheep.ui().toast("2s later"); });
 ```
 
-完整事件名、`Sheep` 门面方法与安全说明见 [SCRIPTING.md](SCRIPTING.md)。
+完整事件名、`Sheep` 门面方法与安全说明见[脚本说明](SCRIPTING.md)。
 
 ## 15. 自测、热重载与声明式规则（0.9.0）
 
@@ -303,12 +307,12 @@ result.ok();
 result.reportPath();
 
 // 开发模式（-Dsheep.dev=true / SHEEP_DEV=1）下热重载
-SheepApi.reloadData();     // 重建 JSON/语言/文件 overlay
+SheepApi.reloadData();     // 重建 JSON/语言/文件覆盖层
 SheepApi.reloadScripts();  // 释放旧脚本/规则并重新加载
 SheepApi.reloadRules();    // 只重新加载声明式规则
 ```
 
-声明式规则（无需 Java/JS，详见 [RULES.md](RULES.md)）：
+声明式规则（无需 Java/JS，详见[声明式规则](RULES.md)）：
 
 ```json
 {
@@ -337,12 +341,12 @@ SheepApi.reloadRules();    // 只重新加载声明式规则
 
 ## 16. 直接使用 Mixin（可选）
 
-需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 `docs/API.md` 1.2。
+需要修改 API 未覆盖的字节码时，仍可在同一 Mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 [API 参考](API.md) §1.2。
 
 ## 17. 通用方法 Hook、对象访问与存档旁车（0.9.6）
 
 ```java
-// 方法级 Hook：改参数/返回值/跳过原方法（PC 启动时生成 wrapper；Android 需改包时 --hook）
+// 方法级 Hook：改参数/返回值/跳过原方法（PC 启动时生成包装器；Android 需改包时 --hook）
 HookRegistration hook = SheepApi.methodHooks().on(
         "aoc.kingdoms.lukasz.jakowski.Game_Calendar#nextDays(I)V",
         ctx -> {
@@ -357,7 +361,7 @@ float gold = ((Number) target.getSafe("fGold", 0f)).floatValue();
 target.trySet("fGold", gold + 100f);
 SheepApi.refreshWorld(); // 批量改动后刷新按帧世界快照
 
-// 按存档槽 + mod 隔离的旁车数据
+// 按存档槽 + Mod 隔离的旁车数据
 SaveData save = SheepApi.saveData(ctx.mod().id());
 save.set("pending_event", save.getInt("pending_event", 0) + 1).flush();
 SheepApi.events().on(SaveDataEvent.class, e -> {
@@ -488,4 +492,4 @@ Sheep.on("casualty", function (e) { Sheep.log("losses " + e.casualties()); });
 { "id": "block-surrender", "on": "surrender", "when": { "civId": 2 }, "cancel": true, "do": [] }
 ```
 
-Android 重新改包时，patcher 会自动把目录中存在的 30 个入口作为可选 generic wrapper 一起写入；缺失入口跳过并记录在 notes 中，不会导致改包失败。
+Android 重新改包时，patcher 会自动把目录中存在的 30 个入口作为可选通用包装器一起写入；缺失入口跳过并记录在 notes 中，不会导致改包失败。

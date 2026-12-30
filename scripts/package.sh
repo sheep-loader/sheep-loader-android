@@ -65,10 +65,12 @@ cp adapters/*.json "${RELEASE_DIR}/payload/adapters/"
 cp runtime-libs/*.jar "${RELEASE_DIR}/payload/lib/"
 cp scripts/install.bat scripts/uninstall.bat scripts/install.sh scripts/uninstall.sh "${RELEASE_DIR}/"
 chmod +x "${RELEASE_DIR}/install.sh" "${RELEASE_DIR}/uninstall.sh"
-cp README.md LICENSE LICENSE-CLOSED-SOURCE.md "${RELEASE_DIR}/"
+cp README.md README.en.md LICENSE LICENSE-CLOSED-SOURCE.md "${RELEASE_DIR}/"
 if [ "$PC_ONLY" = "1" ]; then
   for doc in docs/*.md; do
-    [ "$(basename "$doc")" = "MOBILE.md" ] && continue
+    base="$(basename "$doc")"
+    [ "$base" = "MOBILE.md" ] && continue
+    [ "$base" = "MOBILE.en.md" ] && continue
     cp "$doc" "${RELEASE_DIR}/docs/"
   done
 else

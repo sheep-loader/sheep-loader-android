@@ -1,32 +1,27 @@
-# Security Policy
+[中文](SECURITY.md) | [English](SECURITY.en.md)
 
-## Supported versions
+# 安全策略
 
-Security fixes are provided for the latest published release of `Sheep Mod Loader / Sheep Mobile (Android + PC baseline)`
-(see [Releases](https://github.com/sheep-loader/sheep-loader-android/releases)). Older releases may be asked to upgrade before a
-fix can be verified.
+## 支持的版本
 
-## Reporting a vulnerability
+安全修复仅面向 `Sheep Mod Loader / Sheep Mobile（Android + PC 共享基线）` 的最新已发布版本提供（见 [Releases](https://github.com/sheep-loader/sheep-loader-android/releases)）。修复完成前，旧版本可能需要先升级才能验证。
 
-Please do **not** open a public issue for security vulnerabilities. Use GitHub's
-private vulnerability reporting on the **Security** tab of this repository, or
-contact the maintainer `@sheep-mc` (QQ: `2138896671`) if private reporting is
-unavailable.
+## 报告漏洞
 
-Please include:
+请**不要**为安全漏洞创建公开 Issue。请使用本仓库 **Security** 页签中的 GitHub 私密漏洞报告功能；如果无法使用该功能，可联系维护者 `@sheep-mc`（QQ：`2138896671`）。
 
-- affected version, release asset, and platform;
-- reproduction steps or a proof of concept;
-- impact assessment and any suggested fix.
+请在报告中包含：
 
-不要附加 APK、游戏二进制、游戏资源、个人签名 keystore、密码或未脱敏的路径。
+- 受影响的版本、发布资产与平台；
+- 复现步骤或概念验证；
+- 影响评估以及任何建议的修复方案。
 
-The maintainer will acknowledge the report as soon as possible and coordinate
-disclosure after a fix or mitigation is available.
+不要附加 APK、游戏二进制、游戏资源、个人签名密钥库、密码或未脱敏的路径。
 
-## Scope
+维护者会尽快确认收到报告，并在修复或缓解措施可用后协调披露。
 
-In scope: Android APK patcher 与重签名流程、DEX 运行时与 Hook 包装点、代码/数据 Mod 加载、PC 共享基线、安装器与更新检查、发布脚本与文档。
+## 范围
 
-Issues in the game itself, unrelated third-party mods, or user-modified release
-archives should be reported to their respective maintainers.
+范围内：Android APK 改包工具与重签名流程、DEX 运行时与 Hook 包装点、代码/数据 Mod 加载、PC 共享基线、安装器与更新检查、发布脚本与文档。
+
+游戏本体问题、无关的第三方 Mod，或被用户修改过的发布归档，应向各自的维护者报告。

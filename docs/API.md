@@ -1,17 +1,20 @@
+[中文](API.md) | [English](API.en.md)
+
 # Sheep API 0.9.6
 
-> 公开 Java API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；`mod.json` 自 **0.9.5** 起硬切 Fabric 风格 **`schemaVersion: 3`**；跨 0.9.0+ / 1.0+ 的 `depends.sheeploader` / `depends["sheep.api"]` 写法与迁移规范见 [API_STABILITY.md](API_STABILITY.md)，完整格式见 [MOD_FORMAT.md](MOD_FORMAT.md)。  
-> **Android（0.9.6）**：手机运行时内置本 API（与 PC 0.9.6 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 mod 资源读取、内置 `sheep.api` 依赖，以及通用方法 Hook 运行时、对象访问、存档旁车、UI 输入/地图相机、编辑器与 UFMS 预留接口）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认 CJK 字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`custom.sheep.scripts` / `scriptSandbox` 仅桌面端可用），生效的 Mixin 配置会被解析器拒绝；嵌套 JAR（`jars`）需先用 `pack-mod` 合并。代码 mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 使用 `"environment": "android"`（或 `"*"`），可声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见 [PLATFORMS.md](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见 [MOBILE.md](MOBILE.md)。
+> 公开 Java API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；`mod.json` 自 **0.9.5** 起硬切 Fabric 风格 **`schemaVersion: 3`**；跨 0.9.0+ / 1.0+ 的 `depends.sheeploader` / `depends["sheep.api"]` 写法与迁移规范见 [API 稳定性规范](API_STABILITY.md)，完整格式见 [Mod 格式](MOD_FORMAT.md)。
+>
+> **Android（0.9.6）**：手机运行时内置本 API（与 PC 0.9.6 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep.api` 依赖，以及通用方法 Hook 运行时、对象访问、存档旁车、UI 输入/地图相机、编辑器与 UFMS 预留接口）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认中文字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`custom.sheep.scripts` / `scriptSandbox` 仅桌面端可用），生效的 Mixin 配置会被解析器拒绝；嵌套 JAR（`jars`）需先用 `pack-mod` 合并。代码 Mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 使用 `"environment": "android"`（或 `"*"`），可声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见[平台能力矩阵](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见[安卓端指南](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 
 ```text
 sheep-loader (Agent)     加载器核心、统一类加载、SpongePowered Mixin、版本适配、数据覆盖、核心 Hook
-Mod Mixins               任意 mod 可直接写 @Mixin 修改游戏字节码
-sheep-api (mod)          普通 mod，id sheep.api：事件、游戏访问、动作、内容查询、UI API
+Mod Mixins               任意 Mod 可直接写 @Mixin 修改游戏字节码
+sheep-api (mod)          普通 Mod，id sheep.api：事件、游戏访问、动作、内容查询、UI API
 ```
 
-`sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 mod 一样参与依赖解析与加载顺序。使用 API 的 mod 在 `mod.json` 中声明：
+`sheep-api.jar` 由安装器自动复制到 `sheep-mod/sheep-api.jar`，和普通 Mod 一样参与依赖解析与加载顺序。使用 API 的 Mod 在 `mod.json` 中声明：
 
 ```json
 "depends": { "sheep.api": ">=0.9.0, <2.0.0" }
@@ -54,16 +57,16 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 }
 ```
 
-`LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 mod jar/目录内的资源，拒绝前导 `/` 绝对路径与 `..`，避免多个 mod 同名资源冲突）。
+`LoaderContext` 提供：`mod()`、`logger()`、`configDir()`（独立目录 `sheep-mod/.sheep/config/<modId>/`）、`loader()`、`isMainThread()`、`runOnMainThread()`、`isModLoaded(id)`、`modInfo(id)`、`readResource(relativePath)` / `hasResource(relativePath)`（只读本 Mod jar/目录内资源，拒绝前导 `/` 绝对路径与 `..`，避免多个 Mod 同名资源冲突）。
 
-- **嵌入代码按需执行（`custom.sheep.embeddedCode`）**：若 `mod.json` 在 `custom.sheep` 中显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。Android Mod 若声明了 `embeddedCode.dex`，还可在 Mod 根目录通过 `android-permissions.json` 声明所需 Android 权限（如 `android.permission.INTERNET`），由加载器启动时检查改包 Manifest 并申请未授予的权限；格式与限制见 [MOD_FORMAT.md](MOD_FORMAT.md) 的 Embedded code 一节。
+- **嵌入代码按需执行（`custom.sheep.embeddedCode`）**：若 `mod.json` 在 `custom.sheep` 中显式声明了 `embeddedCode`（PC `.jar` / Android `.dex`），`ctx.hasEmbeddedCode()` 返回 true；Mod 在需要时调用 `ctx.runEmbeddedCode(args...)` 执行声明的 `entry`/`method` 静态方法（`method(String[])` 或 `method()`，返回方法返回值）。加载器**不会自动执行**；未声明或当前平台缺少对应文件时调用会抛异常。Android Mod 若声明了 `embeddedCode.dex`，还可在 Mod 根目录通过 `android-permissions.json` 声明所需 Android 权限（如 `android.permission.INTERNET`），由加载器启动时检查改包 Manifest 并申请未授予的权限；格式与限制见 [Mod 格式](MOD_FORMAT.md) 的 Embedded code 一节。
 
-加载顺序：解析/校验 mod → 把代码 mod 的 jar（含嵌套 JAR）追加到系统类加载器 → 启动 Mixin 并注册所有生效的 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ **先注册所有启用 Mod 及其 `LoaderContext`，再按加载顺序执行所有入口类（`main` + 平台键）的 `ModInitializer.onLoad`** → 构建数据/资源覆盖层。
+加载顺序：解析/校验 Mod → 把代码 Mod 的 jar（含嵌套 JAR）追加到系统类加载器 → 启动 Mixin 并注册所有生效的 Mixin 配置 → 注册复合 Transformer（核心 Hook → Mixin）→ **先注册所有启用 Mod 及其 `LoaderContext`，再按加载顺序执行所有入口类（`main` + 平台键）的 `ModInitializer.onLoad`** → 构建数据/资源覆盖层。
 
-- Mixin 配置和入口类均已注册后才执行入口；Mixin 配置或初始化失败会中止带 mod 启动并写日志（不会半加载运行）。
+- Mixin 配置和入口类均已注册后才执行入口；Mixin 配置或初始化失败会中止带 Mod 启动并写日志（不会半加载运行）。
 - `mod.json` 的平台筛选使用 `environment`（`"*"` / `"pc"` / `"android"`）；加载器不再按游戏构建版本过滤 Mod，适配器只用于 Hook 选择与字节码适配。
 
-### 1.2 底层 Mixin mod
+### 1.2 底层 Mixin Mod
 
 不需要依赖 `sheep-api`，在 `mod.json` 里声明 `mixins`，jar 根部放 Mixin 配置：
 
@@ -82,7 +85,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 ---
 
-## 2. sheep-api 核心
+## 2. `sheep-api` 核心
 
 入口类：`sheep.api.SheepApiMod`。初始化后可使用：
 
@@ -91,28 +94,28 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `SheepApi.events()` | 类型化同步事件总线；`on(type, listener)`、`on(type, priority, listener)`、`on(type, Dispatch.MAIN_THREAD, listener)`、`on(type, priority, dispatch, listener)`、`post(event)`；监听器异常隔离（连续 5 次移除） |
 | `SheepApi.scheduler()` | `runOnMainThread(task)`、`submit(Callable)` / `callOnMainThread(Callable)` 返回 `Future`、`runLater(frames, task)`、`repeat(delay, interval, task)`、`runLaterSeconds(seconds, task)`、`repeatSeconds(...)`、`Cancellable.cancel()`、`clear()` |
 | `SheepApi.configDir()` / `SheepApi.config(file)` | `sheep.api` 自身配置目录/文件（兼容保留） |
-| `SheepApi.configDir(modId)` / `SheepApi.config(modId, file)` | **按 mod 隔离**的配置目录/文件：`sheep-mod/.sheep/config/<modId>/<file>`；`modId` 与 `file` 都会校验路径穿越、绝对路径与路径分隔符 |
+| `SheepApi.configDir(modId)` / `SheepApi.config(modId, file)` | **按 Mod 隔离**的配置目录/文件：`sheep-mod/.sheep/config/<modId>/<file>`；`modId` 与 `file` 都会校验路径穿越、绝对路径与路径分隔符 |
 | `SheepApi.sheepHome()` | 模组根目录（通常为 `<gameDir>/sheep-mod`） |
 | `SheepApi.isMainThread()` | 当前是否为主线程 |
-| `SheepApi.ui()` | UI 注册表（见下） |
+| `SheepApi.ui()` | UI 注册表（见 §3） |
 | `SheepApi.calendar()` | 日历：`turn()`、`day()`、`month()`、`year()`、`hour()`、`gameSpeed()`、`nextDays(int)` |
 | `SheepApi.game()` | `GameState`：`inMainMenu()`、`inGame()`、`currentViewId()`、`scenarioId()`、`difficultyId()`、`sandbox()`、`spectatorMode()`、`fogOfWar()`、`playerCivId()` |
 | `SheepApi.playerCivilization()` / `civilizations()` / `civilization(id)` | 文明句柄；`Civilization.findByTag(tag)` / `findByName(name)` |
 | `SheepApi.provinces()` / `province(id)` | 省份句柄；`Province.ownedBy(civId)` / `controlledBy(civId)` |
-| `SheepApi.actions()` | 动作 API，全部返回 `ActionResult`（见 2.3） |
+| `SheepApi.actions()` | 动作 API，全部返回 `ActionResult`（见 §2.3） |
 | `SheepApi.hooks()` | 原始核心 Hook 订阅：`on(hook, listener)`、`onCancellable(hook, listener)`、`onAny(listener)`；参数数组在传给监听器前复制 |
 | `SheepApi.methodHooks()` | 通用方法级 Hook 注册/索引/能力查询（`MethodHooks`，见 §8.1） |
-| `SheepApi.saveData(modId)` | 按存档槽与 mod 隔离的旁车 JSON 数据（`SaveData`，见 §8.3） |
+| `SheepApi.saveData(modId)` | 按存档槽与 Mod 隔离的旁车 JSON 数据（`SaveData`，见 §8.3） |
 | `SheepApi.mapView()` / `MapView` | 地图相机坐标、缩放、可见范围与地图绘制 Hook（见 §8.5） |
 | `SheepApi.editor()` / `ScenarioEditor` | 当前剧本编辑对象读取、自定义页面/入口挂载与编辑器旁车数据（见 §8.6） |
 | `SheepApi.ufms()` / `Ufms` | 预留的 UFMS 指令、身份/顺序、时间与快照接口（见 §8.7） |
-| `SheepApi.content()` | 内容查询/类型化包装（见 2.5） |
+| `SheepApi.content()` | 内容查询/类型化包装（见 §2.5） |
 | `SheepApi.armies()` / `armiesOf(id)` / `playerArmies()` | 军队查询；`Army.findByKey(key)` |
 | `SheepApi.diplomacy(civId)` / `atWar(a,b)` / `allied(a,b)` / `economy(civId)` | 外交/经济读取 |
-| `SheepApi.resources()` | classpath / 覆盖层 / **按 mod 隔离**的资源读取：`readModBytes(modId, path)`、`readModUtf8`、`modResourceExists` |
-| `SheepApi.mods()` / `modInfo(id)` / `log()` | 已加载 mod 列表/元数据与日志器 |
-| `Localization`（`sheep.api.i18n`） | 程序化翻译注册、locale 查找（优先强制值 → `sheep.locale` → 游戏 `SettingsManager.LANGUAGE_TAG`/`LanguageManager` → JVM locale）与 `{0}` 参数格式化 |
-| 语言覆盖（数据层） | mod 的 `lang/*.properties` 按 key 合并到游戏 `game/languages/Bundle*.properties`；格式见 `LANGUAGE_FORMAT.md` |
+| `SheepApi.resources()` | classpath / 覆盖层 / **按 Mod 隔离**的资源读取：`readModBytes(modId, path)`、`readModUtf8`、`modResourceExists` |
+| `SheepApi.mods()` / `modInfo(id)` / `log()` | 已加载 Mod 列表/元数据与日志器 |
+| `Localization`（`sheep.api.i18n`） | 程序化翻译注册、区域查找（优先强制值 → `sheep.locale` → 游戏 `SettingsManager.LANGUAGE_TAG`/`LanguageManager` → JVM 区域）与 `{0}` 参数格式化 |
+| 语言覆盖（数据层） | Mod 的 `lang/*.properties` 按 key 合并到游戏 `game/languages/Bundle*.properties`；格式见[语言格式](LANGUAGE_FORMAT.md) |
 
 ### 2.1 事件
 
@@ -145,7 +148,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `NativeElementRightClickEvent(...)` | **可取消**：原版右键动作前 |
 | `NativeElementHoverEvent(rawMenuManager, rawElement, text, type)` | 悬停的原版元素变化时（离开时 `element()==null`） |
 
-#### 可取消（before）事件
+#### 可取消（前置）事件
 
 实现 `Cancellable`（`isCancelled()` / `cancel()`）；客户端调用 `cancel()` 后核心 Hook 提前返回，阻止游戏原方法执行：
 
@@ -187,9 +190,9 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 | `AiUpdateEvent` | `AI_Manager.updateAll()` ENTRY | `rawAiManager()`（AI 更新批次开始） |
 | `BattleCreatedEvent` | `BattleManager.addBattle(Battle)` ENTRY | `battle()`（`BattleView`：`key()/provinceId()/round()/battleWidth()`）、`rawBattle()` |
 | `BattleUpdateEvent` | `Battle.updateBattle()` ENTRY | 同上；每次战斗更新 tick 触发 |
-| `GameHookEvent(hook, args)` | 每个核心 Hook 广播 | `hook()`、`args()`（副本）、`arg/ intArg/ longArg/ floatArg/ doubleArg/ booleanArg/ stringArg` |
+| `GameHookEvent(hook, args)` | 每个核心 Hook 广播 | `hook()`、`args()`（副本）、`arg/intArg/longArg/floatArg/doubleArg/booleanArg/stringArg` |
 
-核心 Hook 名称常量同时提供在 `sheep.api.hook.Hooks` 中；`SheepApi.hooks().onAny` 可观察全部 Hook 与原始参数（参数为副本）。
+核心 Hook 名称常量同时提供在 `sheep.api.hook.Hooks` 中；`SheepApi.hooks().onAny` 可观察全部 Hook 与原始参数（参数为副本）。0.9.6 新增的 9 类原生结算事件见 §8.9。
 
 ### 2.2 文明/省份/军队/外交/经济访问
 
@@ -217,7 +220,7 @@ public final class MyMod implements sheep.loader.api.ModInitializer {
 
 ### 2.3 动作 API（0.9.0：`ActionResult`）
 
-`SheepApi.actions()` 所有方法返回 `sheep.api.action.ActionResult`：`ok()`/`isSuccess()`、`action()`、`reason()`、`error()`、`toString()`。失败原因（未知 id、不在主线程、游戏拒绝、方法不存在、底层异常）都会记录到 mod 日志；**仅在主线程调用**，否则返回失败而非破坏游戏状态。
+`SheepApi.actions()` 所有方法返回 `sheep.api.action.ActionResult`：`ok()`/`isSuccess()`、`action()`、`reason()`、`error()`、`toString()`。失败原因（未知 id、不在主线程、游戏拒绝、方法不存在、底层异常）都会记录到 Mod 日志；**仅在主线程调用**，否则返回失败而非破坏游戏状态。
 
 已提供动作：
 
@@ -272,14 +275,14 @@ Hooks.Subscription cancel = SheepApi.hooks().onCancellable(Hooks.WAR_DECLARE_BEF
 ### 3.1 HUD / 叠加层 / 模态层
 
 - `UiLayer`：`HUD` → `WINDOW` → `MODAL` → `TOOLTIP` → `DEBUG`。
-- `addOverlay(id, layer, UiOverlay)`、`removeOverlay(id)`、`hasOverlay(id)`、`overlayIds()`；存在 `MODAL` 层 overlay 时阻断原版输入。
+- `addOverlay(id, layer, UiOverlay)`、`removeOverlay(id)`、`hasOverlay(id)`、`overlayIds()`；存在 `MODAL` 层覆盖层时阻断原版输入。
 - `UiKit` 控件：`label`、`mutedLabel`、`title`、`button`、`column`、`panel`、`textField`、`checkBox`、`progressBar`、`slider`、`selectBox`、`scrollPane`、`window`、`skin`、`theme`、`color`。
-- 对话框：`showModalDialog(title, message, okText, onOk)`、`showConfirmDialog(title, message, okText, cancelText, onOk, onCancel)`、`showInputDialog(title, message, initialText, hint, okText, Consumer<String> onSubmit)`，均返回 overlay id。
+- 对话框：`showModalDialog(title, message, okText, onOk)`、`showConfirmDialog(title, message, okText, cancelText, onOk, onCancel)`、`showInputDialog(title, message, initialText, hint, okText, Consumer<String> onSubmit)`，均返回覆盖层 id。
 - `toast(message)` / `toast(message, frames)` 自动消失提示。
 - `UiTheme` 颜色/内边距/字体：`background`、`panel`、`panelBorder`、`text`、`mutedText`、`accent`、`button`、`buttonHover`、`buttonPressed`、`danger`、`pad`、`fontPath`、`fontSize`、`useDefaultCjkFont(size)`、`useFont(path,size)`（在首次 UI 帧前设置生效）。
 - `FontManager`：`loadFont`、`loadFontHandle`、`loadDefaultCjkFont`、`loadClasspathFont`（缓存命中不再泄漏流）。
 
-### 3.2 整屏替换与完整 ScreenIds
+### 3.2 整屏替换与完整 `ScreenIds`
 
 - `Ui.screens()`：`replace(ScreenId, UiScreenFactory|UiScreen)`、`restore(id)`、`isReplaced(id)`。
 - `ScreenIds` 现已映射 **Steam `MenuManager` 的全部 165 个公共 int 视图字段**，并提供 `ScreenIds.byNativeField("FIELD")` 动态查询；旧 2024 构建缺失的新字段在运行时会被安全忽略。
@@ -330,42 +333,40 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 ### 3.5 游戏内 Mod 管理器（0.9.0）
 
-- 按 **F10**，或点击主菜单左下 `Sheep` 工具栏中的 **Mod Manager** 按钮，或调用 `SheepApi.ui().openModManager()` 打开内置管理面板。
-- 面板显示加载器/API/适配器版本、`sheep-mod` 路径、当前已安装 mod（id、版本、名称、来源包、loaded 状态）以及 `latest.log` 最近日志。
-- 可直接勾选/取消 mod（`sheep.api` 锁定启用）；更改写入 `sheep-mod/config.json` 的 `disabled` 数组并保留 `order` 与其他键，**下次启动生效**。`Ui.closeModManager()` / `Ui.isModManagerOpen()` 可程序化控制。
-- 主菜单 `Sheep` 工具栏始终存在内置 Mod Manager 按钮，并附带已注册的 `Ui.menuButtons()` 与 `Ui.settings()` 入口。
-- 0.9.0 增强：每个 mod 带 **Up/Dn** 按钮调整加载顺序（写入 `config.json.order`）；日志区带筛选框（按文本过滤 `latest.log`）；**Self-Test** 运行内置自测并写 `.sheep/reports/selftest-report.json`；**Reload Data** / **Reload Scripts** 热重载 overlay 与脚本/规则（开发模式 `SHEEP_DEV=1` 还绑定 F11/F12）。
+- 按 **F10**，或点击主菜单左下 `Sheep` 工具栏中的 **Mod 管理器** 按钮，或调用 `SheepApi.ui().openModManager()` 打开内置管理面板。
+- 面板显示加载器/API/适配器版本、`sheep-mod` 路径、当前已安装 Mod（id、版本、名称、来源包、loaded 状态）以及 `latest.log` 最近日志。
+- 可直接勾选/取消 Mod（`sheep.api` 锁定启用）；更改写入 `sheep-mod/config.json` 的 `disabled` 数组并保留 `order` 与其他键，**下次启动生效**。`Ui.closeModManager()` / `Ui.isModManagerOpen()` 可程序化控制。
+- 主菜单 `Sheep` 工具栏始终存在内置 Mod 管理器按钮，并附带已注册的 `Ui.menuButtons()` 与 `Ui.settings()` 入口。
+- 0.9.0 增强：每个 Mod 带 **上移/下移** 按钮调整加载顺序（写入 `config.json.order`）；日志区带筛选框（按文本过滤 `latest.log`）；**自测** 运行内置自测并写 `.sheep/reports/selftest-report.json`；**重载数据** / **重载脚本** 热重载覆盖层与脚本/规则（开发模式 `SHEEP_DEV=1` 还绑定 F11/F12）。
 - `SheepApi` 新增：`runSelfTest()`、`reloadData()`、`reloadScripts()`、`reloadRules()`、`isDevMode()`；`LoaderContext` 新增 `reloadData()` / `isDevMode()`（默认实现，兼容旧加载器）。
 
----
+### 3.6 脚本 Mod（JavaScript，0.9.0）与声明式规则
 
-### 3.6 脚本 Mod（JavaScript，0.9.0）
-
-- 在 `mod.json` 的 `custom.sheep.scripts` 中声明 `["scripts/main.js"]`（路径相对 mod 根目录），脚本文件放在 mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们（手机端不支持 scripts）。
+- 在 `mod.json` 的 `custom.sheep.scripts` 中声明 `["scripts/main.js"]`（路径相对 Mod 根目录），脚本文件放在 Mod 的 `scripts/` 目录；`sheep-api` 在初始化时（早于 `LoaderReadyEvent`）用 JRE 8 的 Nashorn 加载它们（手机端不支持 scripts）。
 - 脚本内绑定 `Sheep` 门面：`Sheep.on(eventName, fn)`、`onHook`、`onCancellableHook`、`scheduleFrames/Seconds`、`repeatFrames/Seconds`、`config`、`actions()`、`content()`、`ui()`、`playerCivilization()` 等；支持全部类型化事件名与取消 `e.cancel()`。
-- 脚本 `scripts/` 不计入 overlay 目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 mod。
-- 完整说明、事件名列表与示例见 [SCRIPTING.md](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。
-- 0.9.0：没有脚本 mod 时不启动 JS 引擎（懒加载）；`custom.sheep.scriptSandbox: true` 启用 Nashorn ClassFilter 白名单沙箱；`SheepApi.reloadScripts()` 热重载脚本（旧监听器被释放）。监听器抛异常会禁用该脚本并从 loaded/active 中移除。
-- **声明式 JSON 规则（0.9.0）**：`mod.json` 的 `custom.sheep.rules`（如 `["rules/main.json"]`）由 `RuleEngine` 加载，支持事件名、字段条件（`eq/ne/gt/gte/lt/lte/contains/in/truthy`）、`chance`、`cancel` 以及 `addGold/setRelation/declareWar/toast/log` 等动作；格式见 [RULES.md](RULES.md)，源码示例 `examples/example-rules-mod/`。
+- 脚本 `scripts/` 不计入覆盖层目标；脚本加载/监听器异常写入 `[script:<modId>:<file>]` 日志并禁用该脚本，不影响普通 Mod。
+- 完整说明、事件名列表与示例见[脚本说明](SCRIPTING.md)，源码示例位于仓库 `examples/example-script-mod/`（发布包不包含）。
+- 没有脚本 Mod 时不启动 JS 引擎（懒加载）；`custom.sheep.scriptSandbox: true` 启用 Nashorn ClassFilter 白名单沙箱；`SheepApi.reloadScripts()` 热重载脚本（旧监听器被释放）。监听器抛异常会禁用该脚本并从 loaded/active 中移除。
+- **声明式 JSON 规则（0.9.0）**：`mod.json` 的 `custom.sheep.rules`（如 `["rules/main.json"]`）由 `RuleEngine` 加载，支持事件名、字段条件（`eq/ne/gt/gte/lt/lte/contains/in/truthy`）、`chance`、`cancel` 以及 `addGold/setRelation/declareWar/toast/log` 等动作；格式见[声明式规则](RULES.md)，源码示例 `examples/example-rules-mod/`。
 
 ---
 
 ## 4. 配置、资源、本地化
 
-- **每 mod 独立配置**：`SheepApi.config(modId, "config.json")` 或 `ModConfig.load(ctx.configDir(), "config.json")`；`ModConfig` 支持 `getString/getInt/getLong/getDouble/getBoolean/set/save/trySave`。`save()` 现在在 I/O 失败时抛出 `IllegalStateException`（`trySave()` 返回 false），不再静默丢失配置。
-- **每 mod 资源**：`ctx.readResource(path)`（`LoaderContext`）或 `SheepApi.resources().readModBytes(modId, path)` / `readModUtf8` / `modResourceExists`；拒绝绝对路径与 `..`。旧的 classpath 读取接口仍保留，但多 mod 同名资源请用按 mod 接口。
-- **本地化**：`Localization.currentLocale()` 自动识别游戏当前语言（`SettingsManager.LANGUAGE_TAG` / 游戏 `LanguageManager` 的 bundle locale），可用 `setLocale` 或 `-Dsheep.locale` 覆盖；`register(locale,key,value)`、`registerAll(locale,map)`、`format(key,args...)`。
+- **每 Mod 独立配置**：`SheepApi.config(modId, "config.json")` 或 `ModConfig.load(ctx.configDir(), "config.json")`；`ModConfig` 支持 `getString/getInt/getLong/getDouble/getBoolean/set/save/trySave`。`save()` 在 I/O 失败时抛出 `IllegalStateException`（`trySave()` 返回 false），不再静默丢失配置。
+- **每 Mod 资源**：`ctx.readResource(path)`（`LoaderContext`）或 `SheepApi.resources().readModBytes(modId, path)` / `readModUtf8` / `modResourceExists`；拒绝绝对路径与 `..`。旧的 classpath 读取接口仍保留，但多 Mod 同名资源请用按 Mod 接口。
+- **本地化**：`Localization.currentLocale()` 自动识别游戏当前语言（`SettingsManager.LANGUAGE_TAG` / 游戏 `LanguageManager` 的 bundle 区域），可用 `setLocale` 或 `-Dsheep.locale` 覆盖；`register(locale,key,value)`、`registerAll(locale,map)`、`format(key,args...)`。
 - **文本格式**：`TextFormat.number(double)` 固定使用 `Locale.ROOT` 与 ThreadLocal `DecimalFormat`；`compact(double)` 保持稳定。
 
 ---
 
-## 5. 示例 mod 与文档
+## 5. 示例 Mod 与文档
 
-- 发布包**不包含**示例/测试 mod，安装器也不会安装它们；以下示例仅位于源码仓库的 `examples/` 模块中，供开发和测试自行构建：
-  - `examples/example-code-mod`（依赖 `sheep.api`）：使用每 mod 独立 `config.json`、记录生命周期/经济/可取消宣战事件、添加自定义 HUD overlay；设置 `SHEEP_EXAMPLE_CUSTOM_MENU=1` 时启用实验性自定义主菜单替换。
-  - `examples/example-mixin-mod`（不依赖 `sheep.api`）：纯 Mixin mod。
+- 发布包**不包含**示例/测试 Mod，安装器也不会安装它们；以下示例仅位于源码仓库的 `examples/` 模块中，供开发和测试自行构建：
+  - `examples/example-code-mod`（依赖 `sheep.api`）：使用每 Mod 独立 `config.json`、记录生命周期/经济/可取消宣战事件、添加自定义 HUD 覆盖层；设置 `SHEEP_EXAMPLE_CUSTOM_MENU=1` 时启用实验性自定义主菜单替换。
+  - `examples/example-mixin-mod`（不依赖 `sheep.api`）：纯 Mixin Mod。
   - `examples/example-data-mod`：覆盖层 JSON 补丁示例。
-- 常见任务代码片段见 [API_COOKBOOK.md](API_COOKBOOK.md)。
+- 常见任务代码片段见 [API 示例集](API_COOKBOOK.md)。
 
 ---
 
@@ -373,17 +374,17 @@ Ui.settings().open(); // 直接打开设置中心（主线程）
 
 - `HookTransformerTest` 对三个支持构建（2024-10-21 / 2024-10-25 的 `aoh3.exe` 与 2026-12-19 Steam `game.jar`）的 **22 个目标类**执行 ASM 变换并用 `CheckClassAdapter` 校验。
 - `AdapterGeneratorTest` 校验三个构建的 **22 个目标类 / 67 条 Hook** 全部命中。
-- `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策等）。
-- 以上为离线静态校验（**不自动启动游戏**）；实机验证记录见 [TESTING.md](TESTING.md)，仍可按详细清单继续回归。
-- `sheep-installer.jar report`（或 GUI“导出诊断包”）生成包含环境/状态/doctor/overlay/mod 清单/日志尾部/适配器摘要的诊断 zip；0.9.0 起还包含 `workshop.txt`、恢复状态（`recovery.json`/`recovery-needed`）、备份状态与 `reports/selftest-report.json`。`preflight` 做 overlay 干跑、加载顺序冲突与 JSON 覆盖结果语法检查，并输出 OverlayEngine 诊断。
-- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见 [USAGE.md](USAGE.md) 与 [BUILDING.md](BUILDING.md)。
+- `GameContractTest` 使用 ASM 读取三个构建的 class 文件，校验 API 硬编码的所有类/字段/方法签名存在（含 `ScreenIds` 全字段、内容表类、Diplomacy/Vassal、科技/贷款、战斗/围城/法案/事件决策、地图/编辑器等）。
+- 以上为离线静态校验（**不自动启动游戏**）；实机验证记录见[测试文档](TESTING.md)，仍可按详细清单继续回归。
+- `sheep-installer.jar report`（或图形界面“导出诊断包”）生成包含环境/状态/体检/覆盖层/Mod 清单/日志尾部/适配器摘要的诊断 zip；0.9.0 起还包含 `workshop.txt`、恢复状态（`recovery.json`/`recovery-needed`）、备份状态与 `reports/selftest-report.json`。`preflight` 做覆盖层干跑、加载顺序冲突与 JSON 覆盖结果语法检查，并输出 `OverlayEngine` 诊断。
+- 0.9.0 工具链：`new-mod`、`install-mod`、`registry-install`、`import-workshop`、`keygen`、`sign-mod`、`verify-mod`、`portable`、`rollback`。详见[使用指南](USAGE.md)与[构建说明](BUILDING.md)。
 
 ## 7. 已知限制
 
 - `Actions` 与部分 getter 仍通过反射调用游戏方法；游戏更新导致签名变化时需更新适配器或 API，`GameContractTest` 会提前发现签名漂移。
-- 事件目前覆盖生命周期、时间、经济、外交、建造、招兵、移动、省份归属/控制、科技、贷款、战斗创建/更新/起止、围城状态/进度、法案、事件决策/触发/结果、AI 更新与 6 类 AI 决策步骤、和平条约执行前；战斗兵种内部伤害结算、更多 AI 子决策、事件条件逐项求值等仍可通过 Mixin/后续 Hook 扩展。
-- 原生 UI 设置页仍是自定义 Scene2D 工具栏/设置中心；原生按钮注入已支持 `Button` 子类（`NativeUi.addButton` / `NativeMenu.addButton`），其他原生控件（复选框/滑块/输入框）仍建议用自定义 Scene2D overlay 或通过 Mixin 扩展。原生元素操作仍建议通过 `NativeUi.enqueue` 在主线程帧边界执行。
-- 热重载为数据/语言 overlay、脚本与声明式规则级别（`reloadData`/`reloadScripts`）；Java 类字节码与 Mixin 不支持运行时热替换，需要重启游戏。
+- 事件目前覆盖生命周期、时间、经济、外交、建造、招兵、移动、省份归属/控制、科技、贷款、战斗创建/更新/起止、围城状态/进度、法案、事件决策/触发/结果、AI 更新与 6 类 AI 决策步骤、和平条约执行前以及 §8.9 的原生结算；战斗兵种内部伤害结算、更多 AI 子决策、事件条件逐项求值等仍可通过 Mixin/后续 Hook 扩展。
+- 原生 UI 设置页仍是自定义 Scene2D 工具栏/设置中心；原生按钮注入已支持 `Button` 子类（`NativeUi.addButton` / `NativeMenu.addButton`），其他原生控件（复选框/滑块/输入框）仍建议用自定义 Scene2D 覆盖层或通过 Mixin 扩展。原生元素操作仍建议通过 `NativeUi.enqueue` 在主线程帧边界执行。
+- 热重载为数据/语言覆盖层、脚本与声明式规则级别（`reloadData`/`reloadScripts`）；Java 类字节码与 Mixin 不支持运行时热替换，需要重启游戏。
 
 ---
 
@@ -421,9 +422,9 @@ HookRegistration r = MethodHooks.INSTANCE.onIfAvailable("calendar.nextDays",
 - `MethodHookContext`：`phase()/isBefore()/isAfter()`、`method()`、`self()`（实例方法接收者）、`args()/arg(i)/setArg(i,v)`（自动按描述符类型转换）、`returnValue()/setReturnValue(v)`、`skipOriginal()`、`skipWith(v)`。
 - 优先级高的先执行，同优先级按注册顺序；监听器异常被隔离并计入 `MethodHooks.errorCount()/lastError()/diagnostics()`；`onIfAvailable` 在方法未知或不可 Hook 时返回 null。
 - `MethodInfo` / `HookOperation` 提供 `isHookable()`、`capabilities()`、`supports(BEFORE/AFTER/MODIFY_ARGS/MODIFY_RETURN/SKIP_ORIGINAL/SELF_REFERENCE/ERROR_CALLBACK)`；`query()` / `methods()` 可枚举已登记方法。
-- **PC**：`GenericMethodHookTransformer` 在 Agent 阶段为已注册 Hook 的方法生成 wrapper（支持 primitive/wide/实例/private/static、改参、改返回值、跳过原方法）；修改了 Hook 集合后需重启游戏。`Save_1` 抛异常时会触发 `GameHooks.SAVE_FAILED`（参数：`Throwable, saveKey`），再映射到 `SaveDataEvent.SAVE_FAILURE`。
-- **Android**：ART 不能在运行时修改游戏类，因此通用 Hook 必须在改包阶段把目标方法写入 wrapper。`sheep-mobile-patcher` 支持 `--hook owner#method(descriptor)`（可重复）、`--hook-file hooks.json`、`--hook-all-hookable`；wrapper 生成走 smali 并调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时继续由同一份 `MethodHooks` 分发，无需修改 Loader Java 代码。
-- `Save_1` 的异常路径在 PC 字节码和 Android smali wrapper 中均捕获后重新抛出，原异常不会丢失。
+- **PC**：`GenericMethodHookTransformer` 在 Agent 阶段为已注册 Hook 的方法生成包装器（支持基本类型/宽类型/实例/私有/静态、改参、改返回值、跳过原方法）；修改了 Hook 集合后需重启游戏。`Save_1` 抛异常时会触发 `GameHooks.SAVE_FAILED`（参数：`Throwable, saveKey`），再映射到 `SaveDataEvent.SAVE_FAILURE`。
+- **Android**：ART 不能在运行时修改游戏类，因此通用 Hook 必须在改包阶段把目标方法写入包装器。`sheep-mobile-patcher` 支持 `--hook owner#method(descriptor)`（可重复）、`--hook-file hooks.json`、`--hook-all-hookable`；包装器生成走 smali 并调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时继续由同一份 `MethodHooks` 分发，无需修改加载器 Java 代码。
+- `Save_1` 的异常路径在 PC 字节码和 Android smali 包装器中均捕获后重新抛出，原异常不会丢失。
 
 ### 8.2 原生对象访问（`sheep.api.game`）
 
@@ -456,10 +457,10 @@ SheepApi.events().on(SaveDataEvent.class, e -> {
 });
 ```
 
-- 旁车文件路径：`sheep-mod/.sheep/save-data/<slot>/<modId>.json`，按存档槽 + mod 隔离；不直接改游戏原版存档二进制；mod 禁用后文件保留，重新启用/读档可恢复。
-- `SaveData`：`snapshot()/keys()/containsKey/get/getString/getInt/getLong/getDouble/getBoolean/set/remove/clear/isDirty/flush/tryFlush/reload/deleteCurrentSlot/loadedSlot()`；原子写入（临时文件 + rename）。
+- 旁车文件路径：`sheep-mod/.sheep/save-data/<slot>/<modId>.json`，按存档槽 + Mod 隔离；不直接改游戏原版存档二进制；Mod 禁用后文件保留，重新启用/读档可恢复。
+- `SaveData`：`snapshot()/keys()/containsKey/get/getString/getInt/getLong/getDouble/getBoolean/set/remove/clear/isDirty/flush/tryFlush/reload/deleteCurrentSlot/loadedSlot()`；原子写入（临时文件 + 重命名）。
 - 生命周期事件：`SaveDataEvent.Stage.BEFORE_SAVE / SAVE_SUCCESS / SAVE_FAILURE / LOAD_COMPLETE`，字段 `stage()/modId()/slotKey()/error()/errorMessage()` 与 `isSaveFailure()` 等判断。
-- 原版 `Save_1` 成功/失败：成功触发 `SAVE_AFTER` 并 flush 旁车；旁车写入失败触发 `SAVE_FAILURE`；原版 `Save_1` 抛异常由 wrapper 捕获触发 `GameHooks.SAVE_FAILED` → `SaveDataEvent.SAVE_FAILURE`，然后继续抛出原异常。
+- 原版 `Save_1` 成功/失败：成功触发 `SAVE_AFTER` 并 flush 旁车；旁车写入失败触发 `SAVE_FAILURE`；原版 `Save_1` 抛异常由包装器捕获触发 `GameHooks.SAVE_FAILED` → `SaveDataEvent.SAVE_FAILURE`，然后继续抛出原异常。
 - 当前槽可通过存档事件参数更新；测试/特殊场景可使用 `SaveDataStore.setCurrentSlot(key)`（内部按文件名规则规范化）。
 
 ### 8.4 UI 接管：输入拦截（`sheep.api.ui`）
@@ -514,7 +515,7 @@ ScenarioEditor.EntryRegistration entry = editor.addEntry("com.example.mod", "hel
 // 或 editor.addEntryToEditorScreens(...) 挂到所有 editor_/scenario_ 画面
 // 需要整屏替换时：editor.replaceScreen(screenId, factory) / editor.restoreScreen(screenId)
 
-// 按 mod + 剧本隔离的编辑器旁车数据
+// 按 Mod + 剧本隔离的编辑器旁车数据
 EditorData data = SheepApi.editor().data("com.example.mod"); // 当前 scenarioTag，缺失时为 default
 data.set("selectedProvince", 12).save();                     // .sheep/editor-data/<modId>/<scenarioTag>.json
 data.copyTo("other_scenario");                               // 复制到另一剧本
@@ -525,7 +526,7 @@ page.close();  // 同时关闭已打开页面并移除入口
 ```
 
 - 当前编辑对象：`isEditingScenario()`、`isEditorScreenActive()`、`isMapEditor()`、`isEditorScreen(ScreenId)`、`editorScreens()`、`scenarioTag()`、`isCampaign()`、`scenario()`、`details()`、`activeProvinceId()`、`hoveredProvinceId()`。
-- `addPage(modId, pageId, title, UiOverlay)` 以 MODAL overlay 打开自定义页；`openPage/closePage/isPageOpen`；`addEntry(...)` 附着到指定原生画面并在点击时打开页面；`replaceScreen/restoreScreen` 转发到 `Ui.screens()`。
+- `addPage(modId, pageId, title, UiOverlay)` 以 MODAL 覆盖层打开自定义页；`openPage/closePage/isPageOpen`；`addEntry(...)` 附着到指定原生画面并在点击时打开页面；`replaceScreen/restoreScreen` 转发到 `Ui.screens()`。
 - `EditorData` 与 `SaveData` 相同的数据访问方法，另有 `save()/trySave()/reload()/load(tag)/copyTo(tag)/exportTo(Path)/importFrom(Path)/delete()`；路径 `<sheepHome>/.sheep/editor-data/<modId>/<scenarioTag>.json`，自动拒绝路径穿越。
 - 编辑器读取依赖真实游戏 `MapScenarios.scenarioEditorDetails`、`sActiveScenarioTag`、`scenarioEditor_isCampaign` 与 `Game` 当前省份字段；无游戏类/非编辑器环境下安全返回 null/空/`-1`。
 
@@ -563,8 +564,8 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
 ```
 
 - 索引 JSON 样例：`{"schema":1,"kind":"android-apk","package":"...","versionName":"...","versionCode":...,"classes":[{"name":"owner/Internal","methods":[{"name":"foo","desc":"(I)V","key":"owner/Internal#foo(I)V","static":false,"hookable":true,"capabilities":["BEFORE",...]}],"fields":[...]}]}`。
-- `--hook-file` 接受字符串数组、`{"hooks":["owner#method(desc)"]}`，或索引 JSON；索引模式下默认只选择带 `"hook": true` 的方法，配合 `--hook-all-hookable` 可按索引中的 `"hookable": true` 批量生成 wrapper。
-- Android 端通用 wrapper 由 `GenericSmaliPatcher` 在改包时写入，运行时通过 `MobileHooks` → `MethodHookBridge` 分发到 `MethodHooks`；`index-apk` 同时输出 PairIP/包信息、Hook 能力与字段列表，`diff-index` 用于游戏更新后快速发现方法签名漂移。
+- `--hook-file` 接受字符串数组、`{"hooks":["owner#method(desc)"]}`，或索引 JSON；索引模式下默认只选择带 `"hook": true` 的方法，配合 `--hook-all-hookable` 可按索引中的 `"hookable": true` 批量生成包装器。
+- Android 端通用包装器由 `GenericSmaliPatcher` 在改包时写入，运行时通过 `MobileHooks` → `MethodHookBridge` 分发到 `MethodHooks`；`index-apk` 同时输出 PairIP/包信息、Hook 能力与字段列表，`diff-index` 用于游戏更新后快速发现方法签名漂移。
 
 ### 8.9 原生结算 Hook 事件目录（0.9.6 追加，版本号不变）
 
@@ -590,7 +591,7 @@ java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
 - 伤亡字段：`kind()`（`BATTLE_SUMMARY` / `ARMY_DESTROYED` / `WAR_TALLY`）、`provinceId()`、`battleKey()`、`armyKey()`、`civId()`、`casualties()`、`regiments()`、`attackerCivs()/defenderCivs()`、`attackerCasualties()/defenderCasualties()`、`attackerDefeatedArmies()/defenderDefeatedArmies()`、`flag()`；军队被摧毁事件的 `civId/regiments` 从 before 捕获并带到 after。
 - 灭国字段：`kind()`（`REMOVED` / `DIPLOMACY_CLEANUP`）、`civId()`、`civName()`、`civTag()`、`provinceCount()`、`capitalProvinceId()`（before 读取，after 复用捕获值）。
 - 投降字段：`warKey()`、`civId()`、`accepted()`（after 为原生返回值，before 恒为 `false`）；`SurrenderEvent` 实现 `Cancellable`，before 取消后跳过原方法并返回 `false`，不会触发 after。
-- 胜负字段：`outcome()`（`NONE` / `DEFEAT` / `VICTORY`）、`playerCivId()`、`playerProvinceCount()`、`aliveCivCount()`、`spectatorMode()`、`defeat()`、`victory()`、`gameLostScreen()`；`defeat` 对应玩家省份为 0，`victory()` 为“玩家仍有省份且只有 1 个存活文明”的启发式判断，原生 build 只有 `GAME_LOST` 画面（无单独胜利画面）。
-- **PC**：`SheepApiRuntime` 启动时在游戏类加载前注册这些 Hook，`GenericMethodHookTransformer` 自动为 Steam/旧构建中存在的入口生成 wrapper；旧构建缺少入口时对应事件不会触发，不影响其他事件。
-- **Android**：`ApkPatcher` 会把目录中的 30 个入口作为**可选** generic wrapper 自动加入改包（缺失的方法跳过并记入 notes）；运行时同样由 `SettlementHooks.register()` 注册到 `MethodHooks`。使用旧 0.9.6 补丁 APK 需要重新改包才能获得这些原生结算事件。
+- 胜负字段：`outcome()`（`NONE` / `DEFEAT` / `VICTORY`）、`playerCivId()`、`playerProvinceCount()`、`aliveCivCount()`、`spectatorMode()`、`defeat()`、`victory()`、`gameLostScreen()`；`defeat` 对应玩家省份为 0，`victory()` 为“玩家仍有省份且只有 1 个存活文明”的启发式判断，原生构建只有 `GAME_LOST` 画面（无单独胜利画面）。
+- **PC**：`SheepApiRuntime` 启动时在游戏类加载前注册这些 Hook，`GenericMethodHookTransformer` 自动为 Steam/旧构建中存在的入口生成包装器；旧构建缺少入口时对应事件不会触发，不影响其他事件。
+- **Android**：`ApkPatcher` 会把目录中的 30 个入口作为**可选**通用包装器自动加入改包（缺失的方法跳过并记入 notes）；运行时同样由 `SettlementHooks.register()` 注册到 `MethodHooks`。使用旧 0.9.6 补丁 APK 需要重新改包才能获得这些原生结算事件。
 - 脚本/规则可用上表的小写事件名订阅；`RuleEngine` 的占位符（如 `{event.civId}`、`{event.kind}`、`{event.warKey}`）通过事件 getter 自动解析，`surrender` 的 `cancel: true` 可阻止投降。
