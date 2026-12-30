@@ -34,6 +34,7 @@ public final class MobilePatcherGui {
         private final JTextField ksField = new JTextField(38);
         private final JPasswordField ksPassField = new JPasswordField(14);
         private final JTextField ksAliasField = new JTextField("sheep-mobile", 14);
+        private final JCheckBox ownLegitCopy = new JCheckBox("I own a legitimate copy of Age of History 3 (required to disable PairIP)");
         private final JTextArea logArea = new JTextArea(18, 86);
         private final JLabel status = new JLabel("Ready");
         private final JButton checkButton = new JButton("1. Check compatibility");
@@ -79,6 +80,10 @@ public final class MobilePatcherGui {
             JLabel hint = new JLabel("The input APK is never modified. Default signing key: " + KeystoreManager.defaultKeystore().getAbsolutePath());
             hint.setForeground(Color.DARK_GRAY);
             form.add(hint, gc);
+            row++;
+            gc.gridx = 0; gc.gridy = row; gc.gridwidth = 3;
+            form.add(ownLegitCopy, gc);
+            row++;
             root.add(form, BorderLayout.NORTH);
 
             logArea.setEditable(false);
@@ -223,7 +228,9 @@ public final class MobilePatcherGui {
                     PatchReport r = ApkPatcher.inspect(input);
                     StringBuilder sb = new StringBuilder(r.toText());
                     if (r.alreadyPatched) sb.append("\nThis APK is already patched; patch a fresh original APK.\n");
-                    else if ("active".equals(r.pairip)) sb.append("\nPairIP integrity check is still active; this APK cannot be re-signed safely.\n");
+                    else if ("active".equals(r.pairip) && !r.pairipRecognized) sb.append("\nUnrecognized PairIP layout; this variant cannot be neutralized safely.\n");
+                    else if ("active".equals(r.pairip)) sb.append("\nPairIP protection detected; \"2. Patch APK & sign\" will neutralize it. "
+                            + "You must own a legitimate copy of the game and tick the checkbox.\n");
                     else if (!r.missingRequired.isEmpty()) sb.append("\nRequired hook targets are missing; wrong game version or incomplete APK.\n");
                     return sb.toString();
                 }
@@ -238,8 +245,15 @@ public final class MobilePatcherGui {
                 JOptionPane.showMessageDialog(this, "Choose an output APK path.", "Missing output", JOptionPane.WARNING_MESSAGE);
                 return;
             }
+            if (!ownLegitCopy.isSelected()) {
+                JOptionPane.showMessageDialog(this,
+                        PairipPatcher.DISCLAIMER + "\n\nTick the checkbox to confirm that you own a legitimate copy before patching.",
+                        "Legitimate copy required", JOptionPane.WARNING_MESSAGE);
+                return;
+            }
             final PatchOptions opts = new PatchOptions();
             opts.output = new File(out);
+            opts.ownLegitCopy = true;
             String md = modDirField.getText() == null ? "" : modDirField.getText().trim();
             if (!md.isEmpty()) opts.modDir = md;
             String ks = ksField.getText() == null ? "" : ksField.getText().trim();
@@ -250,7 +264,9 @@ public final class MobilePatcherGui {
                 if (!alias.isEmpty()) opts.keyAlias = alias;
             }
             int confirm = JOptionPane.showConfirmDialog(this,
-                    "Patch this APK into:\n" + opts.output.getAbsolutePath() + "\n\nThe original APK is not modified. Patching can take a couple of minutes.",
+                    "Patch this APK into:\n" + opts.output.getAbsolutePath()
+                            + "\n\nPairIP protection in the input APK will be neutralized (legitimate copies only)."
+                            + "\nThe original APK is not modified. Patching can take a couple of minutes.",
                     "Patch APK", JOptionPane.OK_CANCEL_OPTION);
             if (confirm != JOptionPane.OK_OPTION) return;
             runTask("Patching APK", new java.util.concurrent.Callable<String>() {

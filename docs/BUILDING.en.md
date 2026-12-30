@@ -1,6 +1,6 @@
 [中文](BUILDING.md) | [English](BUILDING.en.md)
 
-# Build and Source Guide (0.9.6)
+# Build and Source Guide (0.9.7)
 
 ## 1. Building and packaging
 
@@ -13,7 +13,7 @@
 ```bash
 cd sheep-loader-android
 ./mvnw clean test                # clean build + all unit tests (PC shared modules + mobile runtime + patcher offline tests)
-bash scripts/package.sh          # compile core/api/runtime → generate runtime.dex → mvn package → assemble release/sheep-loader-0.9.6 → release guard → generate zip/checksum files
+bash scripts/package.sh          # compile core/api/runtime → generate runtime.dex → mvn package → assemble release/sheep-loader-0.9.7 → release guard → generate zip/checksum files
 bash scripts/package.sh --pc-only  # optional: build only PC shared baseline modules (no DEX, no mobile jar or docs/MOBILE.md)
 python3 scripts/generate-api-html.py          # regenerate site/sheep-api/ function-table pages and api-contract.json
 python3 scripts/generate-api-html.py --check  # verify committed site matches source (run in CI)
@@ -102,7 +102,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-You can also copy these 6 jars directly from `payload/lib/` in an existing local 0.9.6 release package into `runtime-libs/`. See [third-party notices](THIRD_PARTY.en.md) for detailed dependencies and licenses.
+You can also copy these 6 jars directly from `payload/lib/` in an existing local 0.9.7 release package into `runtime-libs/`. See [third-party notices](THIRD_PARTY.en.md) for detailed dependencies and licenses.
 
 ---
 
@@ -112,13 +112,13 @@ The release guard `scripts/verify-release.py` checks all files/apk/jar: rejects 
 
 After the guard passes, `scripts/package.sh` automatically invokes `scripts/make_release_archive.py` (Python standard library only; no system `zip` command required) to generate in `release/`:
 
-- Full mode: `sheep-loader-android-0.9.6.zip` + `.sha256` and `sheep-loader-android-0.9.6-src.zip` + `.sha256`
-- `--pc-only` mode: `sheep-loader-0.9.6-pc-only.zip` + `.sha256` and `sheep-loader-0.9.6-pc-only-src.zip` + `.sha256`
+- Full mode: `sheep-loader-android-0.9.7.zip` + `.sha256` and `sheep-loader-android-0.9.7-src.zip` + `.sha256`
+- `--pc-only` mode: `sheep-loader-0.9.7-pc-only.zip` + `.sha256` and `sheep-loader-0.9.7-pc-only-src.zip` + `.sha256`
 
 Main layout:
 
 ```text
-release/sheep-loader-0.9.6/
+release/sheep-loader-0.9.7/
 ├─ sheep-installer.jar / sheep-mobile-patcher.jar
 ├─ install.bat|sh / uninstall.bat|sh / README.md / LICENSE* / VERSION
 ├─ payload/{loader,api,lib,adapters}/...

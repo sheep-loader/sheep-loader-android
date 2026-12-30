@@ -22,6 +22,7 @@ This table helps avoid writing mods from PC-only documentation that cannot run o
 | Generic method hooks (`MethodHooks`) | ✅ ASM wrappers at startup | ✅ smali wrappers via `--hook` / `--hook-file` / index at patch time | Both sides share the `MethodHooks` runtime and `MethodHookBridge` dispatch; 30 built-in native settlement entries generate wrappers automatically (optional on Android; old patched APKs must be re-patched) |
 | Native object access / save sidecar / UI input interception / map camera / editor / UFMS reservation | ✅ | ✅ | Shared `sheep-api` source; `MapView` degrades safely on old 2024 builds lacking `MapCamera` |
 | APK indexing and version diff (`index-apk` / `diff-index`) | — | ✅ | Exports class/method/field and hook capabilities; detects signature drift after game updates |
+| PairIP neutralization (legitimate copies + `--i-own-the-game` only) | — | ✅ | Disables AoH3's PairIP integrity / licence / native-VM gates and cleans manifest gates while keeping the string-vault shell; `pairip` runs it standalone and `patch` applies it automatically; you must own a legitimate copy |
 | Overlay data hot reload `reloadData()` | ✅ | ✅ | Available on mobile; DEX classes cannot be hot-reloaded |
 | Script hot reload `reloadScripts()` | ✅ | ❌ | Requires Nashorn |
 | Rule hot reload `reloadRules()` | ✅ | ✅ | Shared `RuleEngine` |
@@ -29,4 +30,4 @@ This table helps avoid writing mods from PC-only documentation that cannot run o
 | Built-in `sheep.api` dependency | ✅ | ✅ | Android auto-satisfies `depends.sheep.api` (virtual built-in API); PC uses the real `sheep-api.jar` |
 | PC / Android on-device acceptance | ✅ Validated on device | ✅ Validated on device | Author and several invited testers found no issues in long on-device sessions (recorded 2026-12-28) |
 
-> Android patching tools and runtime live in the same repository, `sheep-loader-android`; the PC release package contains only the desktop loader. See the [Android guide](MOBILE.en.md).
+> Android patching tools and runtime live in the same repository, `sheep-loader-android`; the PC release package contains only the desktop loader. PairIP neutralization is only for players who purchased a legitimate copy of *Age of History 3* to run mods on their own lawful copy; it must not be used for pirated copies, paid-content cracking, licence evasion, or redistribution of modified APKs. See the [Android guide](MOBILE.en.md) for details.

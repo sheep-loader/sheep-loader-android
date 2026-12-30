@@ -1,6 +1,6 @@
 [中文](API_COOKBOOK.md) | [English](API_COOKBOOK.en.md)
 
-# Sheep API Cookbook (0.9.6)
+# Sheep API Cookbook (0.9.7)
 
 All snippets assume the mod depends on `"sheep.api": ">=0.9.0, <2.0.0"` in `mod.json` and registers in `ModInitializer.onLoad(LoaderContext ctx)`. For the complete interface reference see the [API reference](API.en.md).
 

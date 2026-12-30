@@ -1,6 +1,6 @@
 [中文](SCRIPTING.md) | [English](SCRIPTING.en.md)
 
-# Sheep 脚本 Mod（JavaScript，0.9.6）
+# Sheep 脚本 Mod（JavaScript，0.9.7）
 
 不想写 Java 也可以做代码 Mod：脚本 Mod 是普通的数据 Mod（文件夹或 `.jar`），在 `mod.json` 的 `custom.sheep.scripts` 中声明一个或多个 JS 文件，通过游戏自带 JRE 8 中的 Nashorn 引擎运行，无需编译。
 

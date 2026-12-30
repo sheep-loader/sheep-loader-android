@@ -52,6 +52,7 @@ FEATURE_MATRIX = [
     ("通用方法 Hook（MethodHooks）", "ok", "ok", "PC 启动时 ASM wrapper；Android 改包时 --hook/--hook-file/索引生成 smali wrapper；共享运行时与 MethodHookBridge"),
     ("原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留", "ok", "ok", "共享 sheep-api 源码；MapView 在旧 2024 构建缺少 MapCamera 时安全降级"),
     ("APK 索引与版本差异（index-apk / diff-index）", "no", "ok", "Android patcher 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移"),
+    ("PairIP 停用（仅正版副本 + --i-own-the-game）", "no", "ok", "Android patcher 停用 AoH3 的 PairIP 完整性/许可/原生 VM 入口并清理 Manifest 门禁，保留字符串 vault；需要确认拥有正版"),
     ("overlay 数据热重载 reloadData()", "ok", "ok", "手机端 SheepApi.reloadData() / LoaderContext.reloadData() 可用；DEX 类不支持热重载"),
     ("脚本热重载 reloadScripts()", "ok", "no", "依赖 Nashorn；手机端脚本不可用"),
     ("规则热重载 reloadRules()", "ok", "ok", "共享 RuleEngine，PC/Android 可用"),

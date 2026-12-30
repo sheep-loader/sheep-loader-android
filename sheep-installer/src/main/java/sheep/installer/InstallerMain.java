@@ -35,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    static final String LOADER_VERSION = "0.9.6";
-    private static final String API_VERSION = "0.9.6";
+    static final String LOADER_VERSION = "0.9.7";
+    private static final String API_VERSION = "0.9.7";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"
@@ -143,7 +143,7 @@ public final class InstallerMain {
                     || "--verbose".equals(a) || "--debug".equals(a) || "--safe-mode".equals(a)
                     || "--disable-steam-api".equals(a) || "--no-update-check".equals(a)
                     || "--force".equals(a) || "--headless".equals(a) || "--dry-run".equals(a)
-                    || "--quiet".equals(a)) {
+                    || "--quiet".equals(a) || "--i-own-the-game".equals(a)) {
                 flags.add(a);
             } else if ("--game-dir".equals(a) || "--game-path".equals(a) || "--payload".equals(a)
                     || "--lang".equals(a) || "--disable-mod".equals(a) || "--exe".equals(a)
@@ -407,6 +407,10 @@ public final class InstallerMain {
         out.println("  mobile patch <apk> [-o out.apk] [--dry-run]  Build a patched, signed APK with the sheep mobile runtime");
         out.println("                 [--ks <keystore> --ks-pass <pw> --key-alias <alias>] [--mod-dir <android path>]");
         out.println("                 [--permission android.permission.CAMERA]...  Declare extra permissions in the patched APK");
+        out.println("                 [--i-own-the-game]  Required for PairIP-protected APKs; confirms you own a legitimate copy.");
+        out.println("                 PairIP gates are neutralized automatically before the runtime is injected.");
+        out.println("  mobile pairip <apk> --i-own-the-game [-o out.apk]  Disable PairIP only and re-sign (no sheep runtime).");
+        out.println("                 Legitimate copies only; see the disclaimer printed by the command.");
         out.println("  mobile pack-mod <mod.jar> [-o out.jar]      Convert a JVM code-mod jar into an Android DEX mod jar");
         out.println("                 (uses sheep-mobile-patcher.jar next to this installer, or --patcher <file>)");
         out.println("  uninstall    [--purge]           Remove sheep-mod/.sheep (--purge removes all of sheep-mod)");
@@ -457,11 +461,11 @@ public final class InstallerMain {
     private static int runMobile(List<String> positional, Map<String, String> values, List<String> flags,
                                  List<String> extraPermissions) throws Exception {
         if (positional.isEmpty()) {
-            throw new UsageException("mobile expects: info <apk> | patch <apk> [options] | pack-mod <jar> [-o out]");
+            throw new UsageException("mobile expects: info <apk> | patch <apk> [options] | pairip <apk> --i-own-the-game [options] | pack-mod <jar> [-o out]");
         }
         String sub = positional.get(0);
-        if (!"info".equals(sub) && !"patch".equals(sub) && !"pack-mod".equals(sub)) {
-            throw new UsageException("unknown mobile subcommand: " + sub + " (expected info, patch or pack-mod)");
+        if (!"info".equals(sub) && !"patch".equals(sub) && !"pairip".equals(sub) && !"pack-mod".equals(sub)) {
+            throw new UsageException("unknown mobile subcommand: " + sub + " (expected info, patch, pairip or pack-mod)");
         }
         Path patcher = locateMobilePatcher(values.get("--patcher"));
         boolean windows = System.getProperty("os.name", "").toLowerCase(java.util.Locale.ROOT).contains("win");
@@ -476,7 +480,7 @@ public final class InstallerMain {
         for (int i = 1; i < positional.size(); i++) {
             cmd.add(positional.get(i));
         }
-        if ("patch".equals(sub)) {
+        if ("patch".equals(sub) || "pairip".equals(sub)) {
             if (values.containsKey("--output")) {
                 cmd.add("-o");
                 cmd.add(values.get("--output"));
@@ -493,18 +497,23 @@ public final class InstallerMain {
                 cmd.add("--key-alias");
                 cmd.add(values.get("--key-alias"));
             }
-            if (values.containsKey("--mod-dir")) {
-                cmd.add("--mod-dir");
-                cmd.add(values.get("--mod-dir"));
-            }
-            if (extraPermissions != null) {
-                for (String permission : extraPermissions) {
-                    cmd.add("--permission");
-                    cmd.add(permission);
-                }
+            if (flags.contains("--i-own-the-game")) {
+                cmd.add("--i-own-the-game");
             }
             if (flags.contains("--dry-run")) {
                 cmd.add("--dry-run");
+            }
+            if ("patch".equals(sub)) {
+                if (values.containsKey("--mod-dir")) {
+                    cmd.add("--mod-dir");
+                    cmd.add(values.get("--mod-dir"));
+                }
+                if (extraPermissions != null) {
+                    for (String permission : extraPermissions) {
+                        cmd.add("--permission");
+                        cmd.add(permission);
+                    }
+                }
             }
         } else if ("pack-mod".equals(sub) && values.containsKey("--output")) {
             cmd.add("-o");

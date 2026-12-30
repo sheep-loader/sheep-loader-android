@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-Mod loader and Android toolkit for *Age of History 3* (current version **0.9.6**).
+Mod loader and Android toolkit for *Age of History 3* (current version **0.9.7**).
 
 This repository contains two parts:
 
@@ -21,10 +21,10 @@ This repository contains two parts:
 
 ## Key features
 
-- **On-phone patching**: `info` checks APK compatibility (PairIP, 33 hook targets), `patch` injects the DEX runtime and hook wrappers and re-signs with APK Signature Scheme v2, and `pack-mod` converts JVM code mods into DEX jars; includes a standalone Swing GUI (no arguments or `gui`) and the "Mobile" tab in `sheep-manager`.
+- **On-phone patching**: `info` checks APK compatibility (PairIP, 33 hook targets), `patch` injects the DEX runtime and hook wrappers and re-signs with APK Signature Scheme v2, `pairip` only neutralizes PairIP and re-signs, and `pack-mod` converts JVM code mods into DEX jars; includes a standalone Swing GUI (no arguments or `gui`) and the "Mobile" tab in `sheep-manager`. For legitimate APKs containing PairIP, pass `--i-own-the-game` to confirm you own the game; `patch` then neutralizes PairIP's integrity/licence/native-VM gates before injecting the runtime.
 - **Mobile runtime shared baseline**: Fabric-style `schemaVersion: 3` mod manifests (`environment: "android"` / `"*"`, `custom.sheep`), data/JSON patches/language overrides, declarative rules, `SelfTest`, overlay hot reload, per-mod resource reads, built-in `sheep.api` dependency; code mods load as DEX, and nested JARs must be merged with `pack-mod`.
 - **PC baseline capabilities**: Mixin/ASM bytecode (22 target classes / 67 hooks), Nashorn JavaScript scripting, Scene2D UI and native menu bridging, mod manager (F10), installation/rollback/diagnostics/signing/update checks.
-- **Platform limits**: mobile does not support Mixin/ASM runtime bytecode, Nashorn scripts, or ASM native button injection; official APKs with active PairIP are rejected (Google licensing is not bypassed). See the [platform capability matrix](docs/PLATFORMS.en.md) for the full matrix.
+- **Platform limits**: mobile does not support Mixin/ASM runtime bytecode, Nashorn scripts, or ASM native button injection. PairIP neutralization is only for players who **purchased a legitimate copy of Age of History 3** and use it on their own lawful copy (`patch`/`pairip` require `--i-own-the-game`; tick the legitimate-copy checkbox in the GUI); it must not be used for pirated copies, paid-content cracking, licence evasion, or redistribution of modified APKs. See the [platform capability matrix](docs/PLATFORMS.en.md) for the full matrix.
 
 ## Supported builds
 
@@ -40,7 +40,7 @@ The installer detects `game.jar` (preferred) or `aoh3.exe` automatically; for ot
 
 ### Android APK
 
-Validated against *Age of History 3* (`age.of.history3.lukasz.jakowski`, v1.035); the 0.9.3 baseline has been validated by the author and several testers in long on-device sessions (patching, installation, startup, and mod loading with no issues found). The APK's PairIP integrity check must be neutralized; `info <apk>` lists matched and missing hooks.
+Validated against *Age of History 3* (`age.of.history3.lukasz.jakowski`, v1.035); the 0.9.3 baseline has been validated by the author and several testers in long on-device sessions (patching, installation, startup, and mod loading with no issues found). `info <apk>` lists the PairIP status, matched hooks, and missing hooks; if an official APK carries PairIP, owners of a legitimate copy can pass `--i-own-the-game` when patching and the tool neutralizes PairIP before re-signing/injecting the runtime (see the [Android guide](docs/MOBILE.en.md)).
 
 ## Quick start
 
@@ -53,10 +53,13 @@ Download the latest `sheep-loader-android-<version>.zip` and `.sha256` from [Rel
    ```bash
    java -jar sheep-mobile-patcher.jar gui          # standalone GUI
    java -jar sheep-mobile-patcher.jar info game.apk
-   java -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
+   # legitimate copies you purchased only: --i-own-the-game confirms ownership; PairIP is neutralized before runtime injection
+   java -jar sheep-mobile-patcher.jar patch game.apk --i-own-the-game -o game-sheep.apk
+   # optional: neutralize PairIP and re-sign only (no runtime injected)
+   java -jar sheep-mobile-patcher.jar pairip game.apk --i-own-the-game -o game-pairip.apk
    ```
 
-   Uninstall the old version before installing the output APK; on first launch, grant "All files access" when prompted.
+   Uninstall the old version before installing the output APK; on first launch, grant "All files access" when prompted. If the APK contains PairIP (as official builds do), you must own a legitimate copy and pass `--i-own-the-game` on the command line (tick the checkbox in the GUI), otherwise patching is refused with the disclaimer; PairIP's integrity/licence/native-VM gates are disabled, and the `com.pairip.application.Application` shell is kept when it carries the string vault so the game's strings are not lost.
 
 2. Put mods in `/storage/emulated/0/sheep-mod/`: a folder containing `mod.json`, or a DEX code mod whose name ends strictly with `.jar`; convert ordinary JVM code mods with `pack-mod` first:
 
@@ -72,7 +75,7 @@ Download the latest `sheep-loader-android-<version>.zip` and `.sha256` from [Rel
    pkg install openjdk-17
    termux-setup-storage
    java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar info game.apk
-   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
+   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar patch game.apk --i-own-the-game -o game-sheep.apk
    ```
 
    For temporary directory/memory/disk requirements, keystore backup, and `termux-open` installation, see the Termux section of the [Android guide](docs/MOBILE.en.md).
@@ -104,7 +107,7 @@ Common scripts live in `sheep-mod\.sheep\bin\`:
 | `sheep-safe-mode.bat` | Safe mode: disable all mods to diagnose crashes |
 | `sheep-manager.bat` | GUI manager (install/update, mods, logs, doctor, mobile tab) |
 
-You can also double-click `sheep-installer.jar` in the release package to open the GUI manager; after installation, use `sheep-cli.jar mobile info|patch|pack-mod` to invoke mobile commands.
+You can also double-click `sheep-installer.jar` in the release package to open the GUI manager; after installation, use `sheep-cli.jar mobile info|patch|pairip|pack-mod` to invoke mobile commands.
 
 ### Linux (Wine)
 
@@ -140,7 +143,7 @@ PC mods go directly in `sheep-mod/`: a folder containing `mod.json`, or a JAR wh
   java -jar sheep-installer.jar report --game-dir "<game-dir>" --output sheep-report.zip
   ```
 
-- PC update checks are offline by default; after configuring an update source, use `check-update`; `versionCode` is a monotonically increasing numeric code (currently `906`), and a larger value means a newer version.
+- PC update checks are offline by default; after configuring an update source, use `check-update`; `versionCode` is a monotonically increasing numeric code (currently `907`), and a larger value means a newer version.
 
 For the full CLI, update sources, rollback, portable launch, mod installation/signing, and troubleshooting, see the [usage guide](docs/USAGE.en.md).
 

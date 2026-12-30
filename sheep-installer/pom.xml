@@ -6,7 +6,7 @@
   <parent>
     <groupId>sheep.mod</groupId>
     <artifactId>sheep-loader-parent</artifactId>
-    <version>0.9.6</version>
+    <version>0.9.7</version>
   </parent>
   <artifactId>sheep-installer</artifactId>
   <name>sheep-installer</name>

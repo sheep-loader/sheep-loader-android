@@ -22,6 +22,7 @@
 | 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发；内置 30 个原生结算入口自动生成 wrapper（Android 为可选，旧补丁 APK 需重新改包） |
 | 原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留 | ✅ | ✅ | 共享 `sheep-api` 源码；`MapView` 在旧 2024 构建缺少 `MapCamera` 时安全降级 |
 | APK 索引与版本差异（`index-apk` / `diff-index`） | — | ✅ | 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移 |
+| PairIP 停用（仅正版副本 + `--i-own-the-game`） | — | ✅ | 停用 AoH3 的 PairIP 完整性 / 许可 / 原生 VM 入口并清理 Manifest 门禁，保留字符串 vault 外壳；`pairip` 可单独执行，`patch` 会自动停用；必须拥有正版 |
 | overlay 数据热重载 `reloadData()` | ✅ | ✅ | 手机端可用；DEX 类不支持热重载 |
 | 脚本热重载 `reloadScripts()` | ✅ | ❌ | 依赖 Nashorn |
 | 规则热重载 `reloadRules()` | ✅ | ✅ | 共享 `RuleEngine` |
@@ -29,4 +30,4 @@
 | 依赖内置 `sheep.api` | ✅ | ✅ | Android 自动满足 `depends.sheep.api`（虚拟内置 API）；PC 使用实际 `sheep-api.jar` |
 | PC / Android 实机验收 | ✅ 已实机验证 | ✅ 已实机验证 | 作者本人与多名受邀测试者长时间实机测试未发现问题（2026-12-28 记录） |
 
-> Android 端的修改工具与运行时位于同一仓库 `sheep-loader-android`；PC 发布包只包含桌面端加载器。详见[安卓端指南](MOBILE.md)。
+> Android 端的修改工具与运行时位于同一仓库 `sheep-loader-android`；PC 发布包只包含桌面端加载器。PairIP 停用仅用于已购买正版《Age of History 3》的玩家在自己合法持有的副本上运行 Mod，严禁用于盗版、破解付费内容、规避许可或分发修改后的 APK。详见[安卓端指南](MOBILE.md)。

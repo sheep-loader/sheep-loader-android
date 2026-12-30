@@ -16,7 +16,7 @@ python3 scripts/generate-api-html.py --check
 
 Pass criteria:
 
-- Maven clean build and all tests pass (including `sheep-core` module tests, `GameContractTest` reflection contract checks on three builds, `HookTransformerTest` / `AdapterGeneratorTest` 22 classes / 67 hooks, `ModManagerDataTest`, `ScriptRuntimeTest`, `NativeMenuButtonRegistryTest`, `RuleEngineTest`, `SelfTestTest`, `EasterEgg8218Test`, `UpdateCheckerTest`, install/rollback/uninstall and signing/verification tests, plus mobile `MobileRuntimeTest` / patcher offline tests; `GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` run when `SHEEP_TEST_GAME_FIXTURES` or `-Dsheep.test.game.fixtures` is provided, otherwise skipped; `ApkPatcherIntegrationTest` runs only with `-Dsheep.test.apk=<path>`, otherwise skipped).
+- Maven clean build and all tests pass (including `sheep-core` module tests, `GameContractTest` reflection contract checks on three builds, `HookTransformerTest` / `AdapterGeneratorTest` 22 classes / 67 hooks, `ModManagerDataTest`, `ScriptRuntimeTest`, `NativeMenuButtonRegistryTest`, `RuleEngineTest`, `SelfTestTest`, `EasterEgg8218Test`, `UpdateCheckerTest`, install/rollback/uninstall and signing/verification tests, plus mobile `MobileRuntimeTest` / patcher offline tests, including `PairipPatcherTest`, `ApkPatcherPairipTest` (synthetic PairIP APK end to end: active → neutralized, `pairip` subcommand, `--i-own-the-game` gate, manifest cleanup) and `ManifestPatcherTest`; `GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` run when `SHEEP_TEST_GAME_FIXTURES` or `-Dsheep.test.game.fixtures` is provided, otherwise skipped; `ApkPatcherIntegrationTest` runs only with `-Dsheep.test.apk=<path>`, otherwise skipped).
 - `bash scripts/package.sh` full mode generates runtime DEX, assembles `release/sheep-loader-<version>/`, runs `verify-release.py` automatically, and generates `sheep-loader-android-<version>.zip` + `.sha256` and `sheep-loader-android-<version>-src.zip` + `.sha256`; mobile artifacts are skipped only with `--pc-only`.
 - `verify-release.py` prints `Release verification OK`, and the package contains **no** `examples/`, no game classes/assets, and `sheep-mobile-patcher.jar` embeds `sheep/mobile/runtime.dex`.
 - `python3 scripts/generate-api-html.py --check` prints `[site-check] OK`.
@@ -55,7 +55,7 @@ Pass criteria:
 - [ ] After upgrade install `.sheep/backup/state.json` exists; `java -jar sheep-installer.jar rollback --game-dir <game>` restores the previous version and `doctor` passes.
 - [ ] Manually place `recovery-needed` in `.sheep/`, launch via `sheep-play`; it should automatically enter safe mode (log shows safe-mode marker), and the marker is removed after successful ready.
 - [ ] In-game Mod Manager: Up/Dn ordering writes `config.json.order` and takes effect next launch; log filter box filters `latest.log`; Self-Test generates `selftest-report.json` and all pass; Reload Data/Reload Scripts log reload records.
-- [ ] `version` / `status` show `versionCode 906`; `state.json` contains `"versionCode": 906`; update sources with `versionCode` compare numerically (without `versionCode`, compare SemVer numerically).
+- [ ] `version` / `status` show `versionCode 907`; `state.json` contains `"versionCode": 907`; update sources with `versionCode` compare numerically (without `versionCode`, compare SemVer numerically).
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` prints the portable directory and command without adding files to the game directory; actual launch (optional) enters the game.
 - [ ] All four `new-mod` types (data/script/code/mixin) pass `check-mod` after generation (code/mixin require Maven build).
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` succeed; modifying mod files makes `verify-mod` fail.
@@ -95,6 +95,13 @@ Pass criteria:
 - [ ] `SurrenderEvent` before is cancellable and blocks surrender returning false; `CasualtyEvent`, `CountryEliminatedEvent`, `ArmyArrivalEvent`, `VictoryDefeatEvent` fields match native state.
 - [ ] Scripts/rules can subscribe to `economysettlement`/`financesettlement`/`researchsettlement`/`constructionsettlement`/`armyarrival`/`casualty`/`countryeliminated`/`surrender`/`victorydefeat`.
 - [ ] Version remains 0.9.6 / versionCode 906; no new tag/release created.
+
+## 2.10 0.9.7 PairIP neutralization pre-checks (automated + manual)
+
+- [ ] `PairipPatcherTest` passes: all 4 gates of an active synthetic fixture (`SignatureCheck.verifyIntegrity`, `VMRunner.invoke`, `StartupLauncher.launch`, `VMRunner.<clinit>` loading `libpairipcore.so`) are recognized and rewritten to stubs, the string-vault `Application` shell is kept and a thin shell is restored to its superclass, reassembly reports `neutralized`, and a second pass is idempotent.
+- [ ] `ApkPatcherPairipTest` passes: without `--i-own-the-game`, `patch`/`pairip` on a synthetic PairIP APK refuse, print the disclaimer, and write no output; with `--i-own-the-game`, `patch` output reports `PairIP: neutralized`, hooks are applied, v2 signature verifies, `CHECK_LICENSE`/`com.pairip.*` components are removed, and `com.pairip.application.Application` is kept; `pairip` output has no sheep marker/`classes2.dex` and can still be processed by `patch`.
+- [ ] Manual check on a real legitimate APK (testers' own lawfully owned copies only): `info` lists the live gates; after `patch <apk> --i-own-the-game -o <out.apk>`, `info` on the output shows `PairIP: neutralized`, `hooks: 33/33 found`, `already patched: true`; `apksigner verify` passes; on-device install and startup work.
+- [ ] An unrecognized PairIP layout (missing `SignatureCheck`/`VMRunner` gates) is refused and produces no output.
 
 ## 3. PC on-device smoke test (each build)
 
@@ -161,8 +168,10 @@ Verify in a temporary test mod (built from `examples/` in source, or a custom Mi
 
 ## 4. Mobile acceptance (required when mobile releases with 1.0)
 
-- [ ] `sheep-mobile-patcher.jar info <apk>` identifies PairIP status and target version; APKs with active PairIP are rejected.
-- [ ] `patch <apk> -o <out.apk>` succeeds; `apksigner verify` passes (v2); `zipalign -c` passes; `classes2.dex` and `META-INF/sheep-mobile.json` exist; `info` recognizes the output as `already patched: true`.
+- [ ] `sheep-mobile-patcher.jar info <apk>` identifies PairIP status and target version: an untouched legitimate APK shows `PairIP: active` (with live gates) and `compatible`; a PairIP-neutralized APK shows `PairIP: neutralized`.
+- [ ] Legitimate-copy gate: when the input contains PairIP, `patch`/`pairip` without `--i-own-the-game` are refused with the disclaimer shown and no output written; they proceed only with `--i-own-the-game` (the GUI likewise refuses when the legitimate-copy checkbox is unticked).
+- [ ] `pairip <apk> --i-own-the-game -o <out.apk>` succeeds: output has no `META-INF/sheep-mobile.json`/`classes2.dex`; `info` shows `PairIP: neutralized`, `already patched: false`; `CHECK_LICENSE` and `com.pairip.*` manifest components are removed without adding permissions; the string-vault `com.pairip.application.Application` shell is kept; the output can still be passed to `patch ... --i-own-the-game` to inject the runtime.
+- [ ] `patch <apk> --i-own-the-game -o <out.apk>` succeeds (input may have active or neutralized PairIP); `apksigner verify` passes (v2); `zipalign -c` passes; `classes2.dex` and `META-INF/sheep-mobile.json` exist; `info` recognizes the output as `already patched: true` with PairIP `neutralized`.
 - [ ] On device uninstall old version → install output APK → grant "All files access".
 - [ ] Put a data mod (copied from source `examples/example-mobile-data-mod/`) and a DEX code mod (`pack-mod` output) into `/storage/emulated/0/sheep-mod/`, launch the game and confirm mods take effect; logs are written to `.sheep/logs/latest.log` or `adb logcat -s SheepMobile`.
 - [ ] Shared 0.9.5 baseline: mods declaring `schemaVersion: 3`, `environment: "android"`, and `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` load normally; `custom.sheep.rules` triggers logs; `SheepApi.runSelfTest()` generates `.sheep/reports/selftest-report.json`; modifying override files then `SheepApi.reloadData()` hot-reloads data; `SheepApi.mods()` includes built-in `sheep.api`.

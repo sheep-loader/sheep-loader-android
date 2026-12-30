@@ -8,16 +8,16 @@ class UpdateCheckerTest {
     @Test
     void versionCodeIsAuthoritativeWhenPresent() {
         UpdateChecker.Result newer = new UpdateChecker.Result();
-        UpdateChecker.fillResult(newer, "0.1.0", "", "", 907L);
+        UpdateChecker.fillResult(newer, "0.1.0", "", "", 908L);
         assertTrue(newer.available);
-        assertEquals(907L, newer.latestCode);
+        assertEquals(908L, newer.latestCode);
 
         UpdateChecker.Result same = new UpdateChecker.Result();
-        UpdateChecker.fillResult(same, "9.9.9", "", "", 906L);
+        UpdateChecker.fillResult(same, "9.9.9", "", "", 907L);
         assertFalse(same.available);
 
         UpdateChecker.Result older = new UpdateChecker.Result();
-        UpdateChecker.fillResult(older, "9.9.9", "", "", 904L);
+        UpdateChecker.fillResult(older, "9.9.9", "", "", 905L);
         assertFalse(older.available);
     }
 

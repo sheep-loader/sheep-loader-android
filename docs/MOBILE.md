@@ -1,6 +1,6 @@
 [中文](MOBILE.md) | [English](MOBILE.en.md)
 
-# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.6
+# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.7
 
 Sheep Mobile 由两部分组成：
 
@@ -8,6 +8,8 @@ Sheep Mobile 由两部分组成：
 2. **手机运行时**：编译为 `sheep-mobile-runtime.dex`，嵌入修改工具并在改包时作为 `classes2.dex`（或下一个 `classesN.dex`）写入输出 APK。
 
 > 发布包**只包含工具和运行时**，不包含任何 APK、游戏类、游戏资源或改好的成品 APK。工具不会修改输入 APK（输出必须另存）；请只对自己合法拥有的游戏 APK 使用。
+>
+> **免责声明（PairIP 停用）**：PairIP 停用功能仅用于学习、研究，以及让**已经购买正版《Age of History 3》**的玩家在自己合法持有的副本上使用 Mod / Mod 加载器。使用该功能必须传入 `--i-own-the-game`，表示你确认自己拥有从 Google Play 等正规渠道购买的正版游戏。严禁用于盗版、破解付费内容、规避许可校验或任何侵犯著作权的行为；请勿分发修改后的 APK、游戏资源或绕过校验的产物。
 
 ---
 
@@ -28,8 +30,9 @@ java -jar sheep-mobile-patcher.jar          # 桌面上等价于 gui
 - **1. 检查兼容性**：显示包名/版本、PairIP、Hook 命中、缺失项与可修改性；
 - **2. 改包并签名**：后台线程执行改包与 v2 签名，完成后列出安装/授权/Mod/日志步骤；
 - **转换 Mod JAR -> DEX**：调用 `pack-mod` 将 JVM 代码 Mod 转为 DEX jar；
-- **打开密钥目录**：打开默认签名密钥目录；界面提示会显示默认密钥路径。
-- 原 APK 永不被修改；失败/不兼容（PairIP 仍启用、已改过、缺少必需 Hook）会阻止继续并在日志区显示原因。
+- **打开密钥目录**：打开默认签名密钥目录；界面提示会显示默认密钥路径；
+- 新增 **“I own a legitimate copy of Age of History 3”** 复选框：未勾选时拒绝改包并显示免责声明（正版确认是停用 PairIP 的前提）。
+- 原 APK 永不被修改；失败/不兼容（已改过、缺少必需 Hook、PairIP 布局无法识别）会阻止继续并在日志区显示原因；检测到 PairIP 时会在正版确认后自动停用再注入运行时。
 
 ### 1.1 检测 APK 兼容性
 
@@ -39,11 +42,11 @@ java -jar sheep-mobile-patcher.jar info <游戏.apk>
 java -jar sheep-mod/.sheep/bin/sheep-cli.jar mobile info <游戏.apk>
 ```
 
-检查内容：包名/版本、DEX 数量与类数、PairIP 状态、33 个 Hook 目标是否齐全、是否已经打过补丁。要修改的 APK 必须满足：
+检查内容：包名/版本、DEX 数量与类数、PairIP 状态（`absent` / `active`（附带仍启用的校验入口）/ `neutralized`）、33 个 Hook 目标是否齐全、是否已经打过补丁。要修改的 APK 必须满足：
 
 - 是《文明时代 3》（`age.of.history3.lukasz.jakowski`）的完整 APK（v1.035 已验证）；
-- **PairIP 的完整性校验已失效**（`SignatureCheck.verifyIntegrity` 为空返回、`VMRunner.invoke` 返回 null）。对仍启用 PairIP 的官方 APK 重新签名会导致其启动失败，工具会直接拒绝并说明原因，不负责绕过 Google 许可；
-- 必需 Hook `AA_Game.create()V` 与 `FileManager.loadFile(String)` 存在（可选 Hook 缺失只记录、不阻止修改）。
+- 必需 Hook `AA_Game.create()V` 与 `FileManager.loadFile(String)` 存在（可选 Hook 缺失只记录、不阻止修改）；
+- 若 APK 含有 PairIP（`PairIP: active` 或 `neutralized`），必须拥有正版游戏并在改包时传入 `--i-own-the-game`（GUI 中勾选对应复选框）。工具会先停用 PairIP 的完整性/许可/原生 VM 校验，再重签名并注入运行时；PairIP 布局无法识别时拒绝改包（详见 1.2 的 PairIP 小节）。
 
 ### 1.2 生成修改版 APK
 
@@ -62,14 +65,46 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 | `--hook <owner#method(descriptor)>` | 可重复；为任意可 Hook 方法生成通用 smali 包装器（`GenericSmaliPatcher`），运行时走 `MethodHooks` 分发 |
 | `--hook-file <json>` | 从 JSON 读取 Hook 目标：字符串数组、`{"hooks":[...]}` 或 `index-apk` 导出的索引（默认选择 `"hook": true` 的方法） |
 | `--hook-all-hookable` | 使用索引/文件中的全部 `"hookable": true` 方法生成包装器（不指定 `--hook`/`--hook-file` 时不会启用） |
-| `--dry-run` | 只做检查，不写输出 |
+| `--i-own-the-game` | 确认你拥有正版《Age of History 3》。输入 APK 含有 PairIP 时必须传入（否则拒绝改包）；传入后 `patch` 会自动停用 PairIP 再注入运行时；`pairip` 子命令同样必须传入 |
+| `--dry-run` | 只做检查，不写输出（输入含 PairIP 时同样需要 `--i-own-the-game`） |
 
 输出 APK 会：
 
 - 把 33 个目标方法重命名为 `sheep$orig$<方法名>`，追加同名包装方法调用 `sheep.mobile.MobileHooks`；
 - 加入运行时 DEX（`classes2.dex` 等）和标记 `META-INF/sheep-mobile.json`；
 - 在 `AndroidManifest.xml` 中加入 `MANAGE_EXTERNAL_STORAGE`、`READ_EXTERNAL_STORAGE(maxSdk=32)`、`WRITE_EXTERNAL_STORAGE(maxSdk=29)`、`INTERNET`、`ACCESS_NETWORK_STATE`、可选 `--permission` 权限，以及 `requestLegacyExternalStorage="true"`；
+- 若输入含有 PairIP：停用 `SignatureCheck` / `VMRunner` / `StartupLauncher` 校验入口，移除 `com.android.vending.CHECK_LICENSE` 权限与 `com.pairip.*` Manifest 组件；保留带字符串 vault 的 `com.pairip.application.Application` 外壳（见下方 PairIP 小节），`libpairipcore.so` 与 IAP 资源保留但不会被加载；
 - 使用 `apksig` 做 APK Signature Scheme v2 重签名（minSdk 26 / Android 8.0+ 不需要 v1；`apksigner verify` 已验证通过）。
+
+#### PairIP 停用（0.9.7，仅限正版副本）
+
+> **免责声明**：此功能仅用于学习、研究，以及让已经购买正版《Age of History 3》的玩家在自己合法持有的副本上使用 Mod / Mod 加载器。必须传入 `--i-own-the-game` 确认自己拥有正版；严禁用于盗版、破解付费内容、规避许可校验或分发修改后的 APK / 游戏资源。
+
+AoH3 的 PairIP 由 `com.pairip.application.Application` 外壳、`StartupLauncher` / `VMRunner` + `libpairipcore.so` 原生 VM、`SignatureCheck` 签名校验、`com.pairip.licensecheck.*` 许可校验，以及 Manifest 中的 `com.android.vending.CHECK_LICENSE` 组成。`Application` 外壳的 `<init>/<clinit>` 还承担 PairIP string vault 初始化（向大量混淆类的静态字段写入字符串常量）；直接删除或替换外壳会让游戏因字符串为空而崩溃。
+
+`pairip` 子命令只做最小停用并重签名，不注入 sheep 运行时：
+
+```bash
+java -jar sheep-mobile-patcher.jar pairip <正版游戏.apk> --i-own-the-game -o game-pairip.apk
+```
+
+`patch` 子命令在检测到 PairIP 且传入 `--i-own-the-game` 时会自动完成同样的停用，再注入运行时（推荐一步完成）：
+
+```bash
+java -jar sheep-mobile-patcher.jar patch <正版游戏.apk> --i-own-the-game -o game-sheep.apk
+```
+
+具体行为（`PairipPatcher`）：
+
+- `VMRunner.<clinit>` 改为 `return-void`：永不加载 `libpairipcore.so`；
+- `VMRunner.invoke(String, Object[])` 返回 `null`：原生 VM 启动程序、许可校验和虚拟化的辅助方法不再执行；
+- `SignatureCheck.verifyIntegrity(Context)` 改为空返回，`verifySignatureMatches(String)` 恒为 `true`；
+- `StartupLauncher.launch()` 改为空返回；
+- 清理 `AndroidManifest.xml` 中的 `com.android.vending.CHECK_LICENSE` 权限和任何 `com.pairip.*` 组件 / meta-data；若 `Application` 外壳不含 string vault（没有静态字符串写入），则把 `android:name` 还原为它的父类；
+- 保留含 string vault 的 `com.pairip.application.Application` 作为 Manifest Application（其内部对 PairIP 的调用都被上述桩截断），不改动任何游戏代码，不涉及付费内容 / 内购解锁；
+- `libpairipcore.so` 与 `assets/` 中的 IAP 资源留在 APK 中但不会被加载；输出使用新密钥重新做 v2 签名，原输入 APK 不会被修改。
+
+`info` 的 PairIP 状态：`absent`（无 PairIP）、`active`（发现仍启用的校验入口，`patch`/`pairip` 会停用）、`neutralized`（校验入口均已是空桩）。`pairip` 的输出没有 sheep 标记 / 运行时，之后仍可用 `patch ... --i-own-the-game` 继续注入运行时。目前仅验证过 AoH3 v1.035 及同布局的 2026 重打包版本；其他 / 更新 PairIP 变体如果无法识别或缺少目标方法，工具会拒绝并说明未处理的入口，不会输出可能无法启动的 APK。
 
 #### 通用方法 Hook、APK 索引与版本差异（0.9.6）
 
@@ -141,7 +176,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` 覆盖层热重载、`LoaderContext.readResource()` 每 Mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认中文字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。
+0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认中文字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。0.9.7 新增 PairIP 停用：`pairip` 子命令与 `patch --i-own-the-game`（仅限正版副本）会停用 AoH3 的 PairIP 完整性 / 许可 / 原生 VM 入口、清理 Manifest 门禁并保留字符串 vault 外壳；`PairipPatcher` + `ManifestPatcher` 节点树重写 + 合成 APK 端到端测试；`info` 现在把可处理的 `PairIP: active` 视为可改包并列出 live gates。
 
 ### 1.6 图形管理器
 
@@ -205,9 +240,10 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 - 禁用 Mod：在 `sheep-mobile.properties` 写 `disabledMods=mod.a,mod.b`；安全模式写 `safeMode=true`（仍初始化 API 并写日志，但不加载任何 Mod、不安装覆盖层）。
 - 权限未授予：`.sheep/logs` 不会创建（公共目录不可写），看 logcat 或系统设置中的“所有文件访问权限”。
 - 修改 APK 后无法启动：
-  1. 确认输入 APK 的 PairIP 已被停用（`info` 显示 `PairIP: neutralized`）；
+  1. 确认 `info` 对输出 APK 显示 `PairIP: neutralized`（输入 `PairIP: active` 时，`patch` 需配合 `--i-own-the-game` 自动停用；若提示 PairIP 布局无法识别，说明该版本的 PairIP 变体尚未适配）；
   2. 确认已卸载旧版并用新密钥签名后的 APK 安装；
   3. 用 `--dry-run` 查看 Hook 报告；若输出日志都没有 `.sheep/logs`，检查存储权限。
+- 提示 `Refusing to patch/re-sign it without --i-own-the-game`：说明 APK 含有 PairIP。只有确认自己拥有正版《Age of History 3》时，才可以加上 `--i-own-the-game`（GUI 中勾选复选框）；工具会先停用 PairIP 再继续。
 - 运行时失败不会让游戏崩溃：启动阶段任何异常都会被捕获，记录日志并进入“无 Mod 原版模式”。
 
 ---
@@ -265,21 +301,27 @@ cd "$HOME/sheep"
 ### 5.2 检查、dry-run 与改包
 
 ```bash
-INPUT=~/storage/downloads/aoh3-anz.apk
+INPUT=~/storage/downloads/aoh3.apk   # 你自己购买的正版 APK
 
 java -Djava.awt.headless=true -Xmx1g \
   -jar sheep-mobile-patcher.jar info "$INPUT"
 
 java -Djava.awt.headless=true -Xmx1g \
-  -jar sheep-mobile-patcher.jar patch "$INPUT" --dry-run
+  -jar sheep-mobile-patcher.jar patch "$INPUT" --dry-run --i-own-the-game
+
+# 可选：只停用 PairIP 并重签名（不注入运行时）
+java -Djava.awt.headless=true -Xmx1g \
+  -jar sheep-mobile-patcher.jar pairip "$INPUT" --i-own-the-game \
+  -o "$HOME/tmp/aoh3-pairip.apk"
 
 java -Djava.awt.headless=true -Xmx1g \
   -Djava.io.tmpdir="$HOME/tmp" \
-  -jar sheep-mobile-patcher.jar patch "$INPUT" \
+  -jar sheep-mobile-patcher.jar patch "$INPUT" --i-own-the-game \
   -o "$HOME/tmp/aoh3-sheep.apk"
 ```
 
-- `info` 必须显示 `PairIP: neutralized`、`hooks: 33/33 found`、`already patched: false`，否则 patcher 会拒绝继续。
+- `info` 对正版原包可能显示 `PairIP: active`（附仍启用的校验入口），这是可处理的：`patch`/`pairip` 加上 `--i-own-the-game` 后会自动停用，输出 APK 的 `info` 应显示 `PairIP: neutralized` 与 `hooks: 33/33 found`。`already patched: false`（原包）方可改包。若提示 PairIP 布局无法识别，工具会拒绝，避免产出无法启动的 APK。
+- `--i-own-the-game` 是正版确认：只有拥有正版《Age of History 3》的玩家才可使用；工具不会修改输入 APK，输出路径必须与输入不同。
 - 原 APK 永远不会被修改，输出路径必须与输入不同。
 - 完成后把输出复制到共享存储并用系统安装器打开：
 

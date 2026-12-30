@@ -6,7 +6,7 @@
 [![发布版本](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![许可证](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-《文明时代 3》Mod 加载器与安卓端工具集（当前版本 **0.9.6**）。
+《文明时代 3》Mod 加载器与安卓端工具集（当前版本 **0.9.7**）。
 
 本仓库同时包含两部分：
 
@@ -21,10 +21,10 @@
 
 ## 主要特性
 
-- **手机端改包**：`info` 检查 APK 兼容性（PairIP、33 个 Hook 目标），`patch` 注入 DEX 运行时与 Hook 包装并做 v2 重签名，`pack-mod` 把 JVM 代码 Mod 转为 DEX jar；提供独立 Swing 图形界面（无参数或 `gui`）与 `sheep-manager` 的“手机端”页签。
+- **手机端改包**：`info` 检查 APK 兼容性（PairIP、33 个 Hook 目标），`patch` 注入 DEX 运行时与 Hook 包装并做 v2 重签名，`pairip` 仅停用 PairIP 并重签名，`pack-mod` 把 JVM 代码 Mod 转为 DEX jar；提供独立 Swing 图形界面（无参数或 `gui`）与 `sheep-manager` 的“手机端”页签。对含有 PairIP 的正版 APK，在确认自己拥有正版后传入 `--i-own-the-game`，`patch` 会先停用 PairIP 的完整性 / 许可 / 原生 VM 校验再注入运行时。
 - **手机运行时共享基线**：Fabric 风格 `schemaVersion: 3` Mod 清单（`environment: "android"` / `"*"`、`custom.sheep`）、数据/JSON 补丁/语言覆盖、声明式规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep.api` 依赖；代码 Mod 以 DEX 加载，嵌套 JAR 需 `pack-mod` 合并。
 - **PC 基线能力**：Mixin/ASM 字节码（22 个目标类 / 67 条 Hook）、Nashorn JavaScript 脚本、Scene2D 界面与原版菜单桥接、Mod 管理器（F10）、安装/回滚/诊断/签名/更新检查。
-- **平台限制**：手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本、ASM 原生按钮注入；启用 PairIP 的官方 APK 会被拒绝（不绕过 Google 许可）。完整矩阵见[平台能力矩阵](docs/PLATFORMS.md)。
+- **平台限制**：手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本、ASM 原生按钮注入。PairIP 停用仅限**已购买正版《Age of History 3》**的玩家在自己合法持有的副本上使用（`patch`/`pairip` 必须传 `--i-own-the-game`，GUI 需勾选正版确认）；严禁用于盗版、破解付费内容、规避许可或分发修改后的 APK。完整矩阵见[平台能力矩阵](docs/PLATFORMS.md)。
 
 ## 支持的构建
 
@@ -40,7 +40,7 @@
 
 ### Android APK
 
-已针对《文明时代 3》（`age.of.history3.lukasz.jakowski`，v1.035）验证；0.9.3 基线已由作者本人与多名测试者完成长时间实机运行验证（改包、安装、启动与 Mod 运行未发现问题）。要求 APK 的 PairIP 完整性校验已停用，`info <apk>` 会列出 Hook 命中与缺失项。
+已针对《文明时代 3》（`age.of.history3.lukasz.jakowski`，v1.035）验证；0.9.3 基线已由作者本人与多名测试者完成长时间实机运行验证（改包、安装、启动与 Mod 运行未发现问题）。`info <apk>` 会列出 PairIP 状态、Hook 命中与缺失项；官方 APK 若带 PairIP，只要是自己合法购买的正版并在改包时传入 `--i-own-the-game`，工具会先停用 PairIP 校验再重签名/注入运行时（详见[安卓端指南](docs/MOBILE.md)）。
 
 ## 快速开始
 
@@ -53,10 +53,13 @@
    ```bash
    java -jar sheep-mobile-patcher.jar gui          # 独立图形界面
    java -jar sheep-mobile-patcher.jar info game.apk
-   java -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
+   # 仅限你自己购买的正版游戏：--i-own-the-game 确认正版；工具会先停用 PairIP 再注入运行时
+   java -jar sheep-mobile-patcher.jar patch game.apk --i-own-the-game -o game-sheep.apk
+   # 可选：只停用 PairIP 并重签名（不注入运行时）
+   java -jar sheep-mobile-patcher.jar pairip game.apk --i-own-the-game -o game-pairip.apk
    ```
 
-   安装输出的 APK 前需卸载旧版；首次启动按提示开启“所有文件访问权限”。
+   安装输出的 APK 前需卸载旧版；首次启动按提示开启“所有文件访问权限”。若游戏 APK 含 PairIP（官方版即如此），必须拥有正版并在命令行传入 `--i-own-the-game`（GUI 中勾选对应复选框），否则工具会拒绝改包并显示免责声明；PairIP 的完整性 / 许可 / 原生 VM 入口会被停用，带字符串 vault 的 `com.pairip.application.Application` 外壳保留以避免游戏字符串丢失。
 
 2. 把 Mod 放入 `/storage/emulated/0/sheep-mod/`：含 `mod.json` 的文件夹，或严格以 `.jar` 结尾的 DEX 代码 Mod；普通 JVM 代码 Mod 先用 `pack-mod` 转换：
 
@@ -72,7 +75,7 @@
    pkg install openjdk-17
    termux-setup-storage
    java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar info game.apk
-   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar patch game.apk -o game-sheep.apk
+   java -Djava.awt.headless=true -Xmx1g -jar sheep-mobile-patcher.jar patch game.apk --i-own-the-game -o game-sheep.apk
    ```
 
    临时目录/内存/磁盘要求、keystore 备份与 `termux-open` 安装步骤见[安卓端指南](docs/MOBILE.md)的 Termux 章节。
@@ -104,7 +107,7 @@
 | `sheep-safe-mode.bat` | 安全模式：禁用全部 Mod 排查崩溃 |
 | `sheep-manager.bat` | 图形管理器（安装/更新、Mod、日志、体检、手机端页签） |
 
-也可以直接双击发布包里的 `sheep-installer.jar` 打开图形管理器；安装后可用 `sheep-cli.jar mobile info|patch|pack-mod` 调用手机端命令。
+也可以直接双击发布包里的 `sheep-installer.jar` 打开图形管理器；安装后可用 `sheep-cli.jar mobile info|patch|pairip|pack-mod` 调用手机端命令。
 
 ### Linux（Wine）
 
@@ -140,7 +143,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
   java -jar sheep-installer.jar report --game-dir "<游戏目录>" --output sheep-report.zip
   ```
 
-- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `906`），数值更大即视为更新版本。
+- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `907`），数值更大即视为更新版本。
 
 完整命令行、更新源、回滚、便携启动、Mod 安装/签名与故障排查见[使用指南](docs/USAGE.md)。
 

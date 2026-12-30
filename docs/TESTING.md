@@ -16,7 +16,7 @@ python3 scripts/generate-api-html.py --check
 
 通过标准：
 
-- Maven 干净构建与全部测试通过（含 `sheep-core` 模块测试、`GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`、`EasterEgg8218Test`、`UpdateCheckerTest`、安装/回滚/卸载与签名/校验测试，以及手机端 `MobileRuntimeTest` / patcher 离线测试；`GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` 在提供 `SHEEP_TEST_GAME_FIXTURES` 或 `-Dsheep.test.game.fixtures` 时执行，否则跳过；`ApkPatcherIntegrationTest` 需提供 `-Dsheep.test.apk=<path>` 才执行，否则跳过）。
+- Maven 干净构建与全部测试通过（含 `sheep-core` 模块测试、`GameContractTest` 对三个构建的反射契约检查、`HookTransformerTest` / `AdapterGeneratorTest` 22 类 / 67 Hook、`ModManagerDataTest`、`ScriptRuntimeTest`、`NativeMenuButtonRegistryTest`、`RuleEngineTest`、`SelfTestTest`、`EasterEgg8218Test`、`UpdateCheckerTest`、安装/回滚/卸载与签名/校验测试，以及手机端 `MobileRuntimeTest` / patcher 离线测试，含 `PairipPatcherTest`、`ApkPatcherPairipTest`（合成 PairIP APK 端到端：active → neutralized、`pairip` 子命令、`--i-own-the-game` 门禁、Manifest 清理）与 `ManifestPatcherTest`；`GameContractTest`/`HookTransformerTest`/`AdapterGeneratorTest` 在提供 `SHEEP_TEST_GAME_FIXTURES` 或 `-Dsheep.test.game.fixtures` 时执行，否则跳过；`ApkPatcherIntegrationTest` 需提供 `-Dsheep.test.apk=<path>` 才执行，否则跳过）。
 - `bash scripts/package.sh` 全量模式生成运行时 DEX、组装 `release/sheep-loader-<version>/`、自动运行 `verify-release.py` 并生成 `sheep-loader-android-<version>.zip` + `.sha256`、`sheep-loader-android-<version>-src.zip` + `.sha256`；只有指定 `--pc-only` 时才跳过手机端产物。
 - `verify-release.py` 输出 `Release verification OK`，且包内**无** `examples/`、无游戏 class/资源，`sheep-mobile-patcher.jar` 内嵌 `sheep/mobile/runtime.dex`。
 - `python3 scripts/generate-api-html.py --check` 输出 `[site-check] OK`。
@@ -55,7 +55,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有安全模式标记），成功就绪后标记被删除。
 - [ ] 游戏内 Mod 管理器：上移/下移调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 `latest.log`；自测生成 `selftest-report.json` 且全部通过；重载数据/重载脚本后日志出现重载记录。
-- [ ] `version` / `status` 显示 `versionCode 906`；`state.json` 含 `"versionCode": 906`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按语义化版本数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 907`；`state.json` 含 `"versionCode": 907`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按语义化版本数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 Mod 文件后 `verify-mod` 失败。
@@ -95,6 +95,13 @@ python3 scripts/generate-api-html.py --check
 - [ ] `SurrenderEvent` before 可取消并阻止投降返回 false；`CasualtyEvent`、`CountryEliminatedEvent`、`ArmyArrivalEvent`、`VictoryDefeatEvent` 字段与原生状态一致。
 - [ ] 脚本/规则可用 `economysettlement`/`financesettlement`/`researchsettlement`/`constructionsettlement`/`armyarrival`/`casualty`/`countryeliminated`/`surrender`/`victorydefeat` 订阅。
 - [ ] 版本号保持 0.9.6 / versionCode 906，不创建新标签/发布。
+
+## 2.10 0.9.7 PairIP 停用预检（自动 + 手动）
+
+- [ ] `PairipPatcherTest` 通过：active 合成 fixture 的 4 个入口（`SignatureCheck.verifyIntegrity`、`VMRunner.invoke`、`StartupLauncher.launch`、`VMRunner.<clinit>` 加载 `libpairipcore.so`）被识别并全部改写为空桩，带 string vault 的 `Application` 外壳保留、薄外壳还原为父类，重新反汇编后 `info` 为 `neutralized`，重复执行幂等。
+- [ ] `ApkPatcherPairipTest` 通过：合成 PairIP APK 不带 `--i-own-the-game` 时 `patch`/`pairip` 拒绝并打印免责声明且不产生输出；带 `--i-own-the-game` 时 `patch` 输出 `PairIP: neutralized`、hooks 命中、v2 签名有效、无 `CHECK_LICENSE`/`com.pairip.*` 组件且保留 `com.pairip.application.Application`；`pairip` 输出无 sheep 标记/`classes2.dex` 且可继续被 `patch` 处理。
+- [ ] 真实正版 APK 手动验证（仅限测试者自己合法持有的副本）：`info` 列出 live gates；`patch <apk> --i-own-the-game -o <out.apk>` 后输出 `info` 显示 `PairIP: neutralized`、`hooks: 33/33 found`、`already patched: true`；`apksigner verify` 通过；真机安装启动正常。
+- [ ] 未识别的 PairIP 布局（缺少 `SignatureCheck`/`VMRunner` 入口）会被工具拒绝，不会生成输出。
 
 ## 3. PC 实机冒烟测试（每个构建）
 
@@ -161,8 +168,10 @@ python3 scripts/generate-api-html.py --check
 
 ## 4. 手机端验收（手机端随 1.0 发布时必做）
 
-- [ ] `sheep-mobile-patcher.jar info <apk>` 识别 PairIP 状态与目标版本；启用 PairIP 的 APK 被拒绝。
-- [ ] `patch <apk> -o <out.apk>` 成功；`apksigner verify` 通过（v2）；`zipalign -c` 通过；`classes2.dex` 与 `META-INF/sheep-mobile.json` 存在；`info` 对输出识别 `already patched: true`。
+- [ ] `sheep-mobile-patcher.jar info <apk>` 识别 PairIP 状态与目标版本：正版原包显示 `PairIP: active`（附 live gates）且 `compatible`；已停用 PairIP 的包显示 `PairIP: neutralized`。
+- [ ] 正版确认门禁：输入含 PairIP 时，不带 `--i-own-the-game` 的 `patch` / `pairip` 被拒绝并显示免责声明、不产生输出；带 `--i-own-the-game` 后才继续（GUI 未勾选正版复选框同样拒绝）。
+- [ ] `pairip <apk> --i-own-the-game -o <out.apk>` 成功：输出无 `META-INF/sheep-mobile.json` / `classes2.dex`，`info` 显示 `PairIP: neutralized`、`already patched: false`；Manifest 中 `CHECK_LICENSE` 与 `com.pairip.*` 组件被移除、默认不改权限；带 string vault 的 `com.pairip.application.Application` 外壳保留；输出可再用 `patch ... --i-own-the-game` 注入运行时。
+- [ ] `patch <apk> --i-own-the-game -o <out.apk>` 成功（输入可同时为 active 或 neutralized PairIP）；`apksigner verify` 通过（v2）；`zipalign -c` 通过；`classes2.dex` 与 `META-INF/sheep-mobile.json` 存在；`info` 对输出识别 `already patched: true` 且 PairIP 为 `neutralized`。
 - [ ] 真机卸载旧版 → 安装输出 APK → 授予“所有文件访问”权限。
 - [ ] 把数据 Mod（从源码仓库 `examples/example-mobile-data-mod/` 复制）和 DEX 代码 Mod（`pack-mod` 输出）放入 `/storage/emulated/0/sheep-mod/`，启动游戏确认 Mod 生效；日志写入 `.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
 - [ ] 共享 0.9.5 基线：Mod 声明 `schemaVersion: 3`、`environment: "android"` 与 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` 可正常加载；`custom.sheep.rules` 触发日志；`SheepApi.runSelfTest()` 生成 `.sheep/reports/selftest-report.json`；修改覆盖文件后 `SheepApi.reloadData()` 能热重载数据；`SheepApi.mods()` 包含内置 `sheep.api`。

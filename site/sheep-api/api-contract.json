@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Sheep API Function Reference",
-    "version": "0.9.6",
+    "version": "0.9.7",
     "platforms": [
       "PC",
       "Android"
@@ -18,7 +18,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.6"
+      "loaderApi": "0.9.7"
     },
     {
       "adapterId": "aoh3-win32-20261219",
@@ -29,7 +29,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.6"
+      "loaderApi": "0.9.7"
     },
     {
       "adapterId": "aoh3-win32-20241021",
@@ -40,7 +40,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.6"
+      "loaderApi": "0.9.7"
     }
   ],
   "featureMatrix": [
@@ -139,6 +139,12 @@
       "pc": "no",
       "android": "ok",
       "note": "Android patcher 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移"
+    },
+    {
+      "feature": "PairIP 停用（仅正版副本 + --i-own-the-game）",
+      "pc": "no",
+      "android": "ok",
+      "note": "Android patcher 停用 AoH3 的 PairIP 完整性/许可/原生 VM 入口并清理 Manifest 门禁，保留字符串 vault；需要确认拥有正版"
     },
     {
       "feature": "overlay 数据热重载 reloadData()",

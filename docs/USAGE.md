@@ -1,6 +1,6 @@
 [中文](USAGE.md) | [English](USAGE.en.md)
 
-# 使用与安装指南（0.9.6）
+# 使用与安装指南（0.9.7）
 
 本文覆盖发布包结构、PC 共享基线安装与启动、命令行工具、Android 快速命令、安全模式、更新检查以及 Mod 开发/分发命令。安卓端完整步骤与真机说明见[安卓端指南](MOBILE.md)；日常快速上手请看根目录[自述文档](../README.md)；开发与构建请看[构建说明](BUILDING.md)。
 
@@ -18,14 +18,14 @@
 
 ### Android（手机端）
 
-安卓端使用 `sheep-mobile-patcher.jar` 处理用户自备的 APK（已针对 v1.035、包名 `age.of.history3.lukasz.jakowski` 验证），要求 APK 的 PairIP 完整性校验已停用；`info` 会检查 33 个 Hook 包装点、PairIP 状态与是否已打过补丁。改包、签名、公共 Mod 目录、DEX 代码 Mod 与平台限制见[安卓端指南](MOBILE.md)。
+安卓端使用 `sheep-mobile-patcher.jar` 处理用户自备的 APK（已针对 v1.035、包名 `age.of.history3.lukasz.jakowski` 验证）；`info` 会检查 33 个 Hook 包装点、PairIP 状态（`absent` / `active` / `neutralized`）与是否已打过补丁。若 APK 含有 PairIP（官方版即如此），必须拥有正版《Age of History 3》并在 `patch` 时传入 `--i-own-the-game`（或用 `pairip` 子命令只停用 PairIP 并重签名）：工具会先停用 PairIP 的完整性 / 许可 / 原生 VM 入口、清理 Manifest 门禁并保留字符串 vault 外壳，再注入运行时与重签名。**仅限正版副本使用，严禁用于盗版、破解付费内容、规避许可或分发修改后的 APK。** 改包、签名、公共 Mod 目录、DEX 代码 Mod 与平台限制见[安卓端指南](MOBILE.md)。
 
 ---
 
 ## 1. 发布包结构
 
 ```text
-sheep-loader-0.9.6/
+sheep-loader-0.9.7/
 ├─ install.bat / uninstall.bat      # Windows 安装/卸载（PC）
 ├─ install.sh  / uninstall.sh       # Linux（Wine 运行 Windows 版游戏）
 ├─ sheep-installer.jar              # PC 图形管理器（双击）+ install/status/doctor/launch/check-update/gui/mobile 等命令
@@ -127,7 +127,7 @@ java -jar sheep-cli.jar check-update --game-dir <游戏目录> [--force]    # �
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # 为未知/新版游戏自动生成适配器
 ```
 
-更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.9.6","versionCode":906,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 906`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
+更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.9.7","versionCode":907,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 907`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
 
 ### Linux（Wine 运行 Windows 版游戏）
 
@@ -184,7 +184,7 @@ sheep-mod/
 ```text
 Registered Mixin config sheep-api.mixins.json from sheep.api
 Mixin subsystem ready
-Mod initializer finished: sheep.api 0.9.6 (sheep.api.SheepApiMod)
+Mod initializer finished: sheep.api 0.9.7 (sheep.api.SheepApiMod)
 Game ready (mods active=1, mixin configs=1)
 FrameEvent: frames=1
 ```
@@ -203,7 +203,7 @@ FrameEvent: frames=1
 - **Mod 未被识别**：`sheep-mod/` 直接子项只识别含 `mod.json` 的文件夹和文件名严格以 `.jar` 结尾的 JAR；`xxx.jar.bak`、`xxx.jar.1` 等不会被识别。
 - **检查 Mod / 覆盖冲突**：使用 `check-mod`、`preflight`、`dump-overlay`、`explain-path`，或游戏内 Mod 管理器的自测/重载功能。
 - **Linux 图形管理器空白**：`sheep-manager.sh` 已设置 `_JAVA_AWT_WM_NONREPARENTING=1`；手动运行 `java -jar sheep-installer.jar gui` 时可自行设置该环境变量。
-- **Android 改包被拒绝**：`info` 显示 PairIP 仍启用、已打过补丁或缺少必需 Hook 时工具会阻止继续；启用 PairIP 的官方 APK 不能重新签名使用，工具不绕过 Google 许可，详见[安卓端指南](MOBILE.md)。
+- **Android 改包被拒绝**：`info` 显示已打过补丁、缺少必需 Hook，或输入含 PairIP 但未传 `--i-own-the-game` 时工具会阻止继续。输入 `PairIP: active` 并不可怕：确认自己拥有正版《Age of History 3》后传入 `--i-own-the-game`（GUI 勾选复选框），`patch` 会先停用 PairIP 再注入运行时；也可用 `pairip` 子命令只停用 PairIP 并重签名。若提示 PairIP 布局无法识别，说明该变体尚未适配，工具会拒绝而不是输出无法启动的 APK。详见[安卓端指南](MOBILE.md)。
 - **Android 安装/启动失败**：需先卸载旧版（签名不同），检查是否已授予“所有文件访问权限”；日志查看 `/storage/emulated/0/sheep-mod/.sheep/logs/latest.log` 或 `adb logcat -s SheepMobile`。
 - **Android 代码 Mod 未加载**：手机端只接受 `mod.json` + `classes.dex` 的 DEX jar；普通 JVM jar 先用 `mobile pack-mod` 转换，且不能包含 `mixins`、Nashorn 脚本或 `sheep/api/**` 类。
 - **更多验收项**：见[测试文档](TESTING.md)。

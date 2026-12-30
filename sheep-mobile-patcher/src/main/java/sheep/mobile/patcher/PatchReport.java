@@ -13,7 +13,12 @@ public final class PatchReport {
     public int dexCount;
     public int classCount;
     public boolean alreadyPatched;
+    /** "absent", "active" (Patching can neutralize it) or "neutralized". */
     public String pairip = "unknown";
+    /** True when the classic AoH3 PairIP gates (SignatureCheck/VMRunner) were recognized. */
+    public boolean pairipRecognized;
+    /** PairIP gates that are still live in the input APK. */
+    public final List<String> pairipActiveGates = new ArrayList<String>();
     public final List<String> hooksFound = new ArrayList<String>();
     public final List<String> missingRequired = new ArrayList<String>();
     public final List<String> missingOptional = new ArrayList<String>();
@@ -27,7 +32,13 @@ public final class PatchReport {
     public boolean patched;
 
     public boolean compatible() {
-        return missingRequired.isEmpty() && !alreadyPatched && !"active".equals(pairip);
+        // Active PairIP is patchable: patch() neutralizes it once the user acknowledges
+        // ownership of a legitimate copy (--i-own-the-game). Unrecognized PairIP layouts
+        // cannot be neutralized safely and are therefore reported as incompatible.
+        if ("active".equals(pairip) && !pairipRecognized) {
+            return false;
+        }
+        return missingRequired.isEmpty() && !alreadyPatched;
     }
 
     public String toText() {
@@ -40,7 +51,11 @@ public final class PatchReport {
         sb.append("  package: ").append(packageName).append('\n');
         sb.append("  version: ").append(versionName).append(" (code ").append(versionCode).append(")\n");
         sb.append("  dex files: ").append(dexCount).append(", classes: ").append(classCount).append('\n');
-        sb.append("  PairIP: ").append(pairip).append('\n');
+        sb.append("  PairIP: ").append(pairip);
+        if ("active".equals(pairip) && !pairipActiveGates.isEmpty()) {
+            sb.append(" (live gates: ").append(pairipActiveGates).append(')');
+        }
+        sb.append('\n');
         sb.append("  already patched: ").append(alreadyPatched).append('\n');
         sb.append("  hooks: ").append(hooksFound.size()).append('/')
                 .append(hooksFound.size() + missingRequired.size() + missingOptional.size())

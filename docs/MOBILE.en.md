@@ -1,6 +1,6 @@
 [中文](MOBILE.md) | [English](MOBILE.en.md)
 
-# Sheep Mobile (Android Patching Tool + Mobile Runtime) 0.9.6
+# Sheep Mobile (Android Patching Tool + Mobile Runtime) 0.9.7
 
 Sheep Mobile consists of two parts:
 
@@ -8,6 +8,8 @@ Sheep Mobile consists of two parts:
 2. **Mobile runtime**: compiled to `sheep-mobile-runtime.dex`, embedded in the patching tool and written into the output APK as `classes2.dex` (or the next `classesN.dex`) during patching.
 
 > Release packages **contain only the tool and runtime**, never any APK, game classes, game assets, or patched ready-made APKs. The tool never modifies the input APK (output must be saved separately); only use it with game APKs you lawfully own.
+>
+> **Disclaimer (PairIP neutralization)**: PairIP neutralization is provided only for study, research, and so that players who have **purchased a legitimate copy of Age of History 3** can run mods / a mod loader on their own lawful copy. Using this feature requires passing `--i-own-the-game`, confirming that you own a legitimate copy purchased through Google Play or another official channel. It must not be used for pirated copies, paid-content cracking, licence evasion, or any copyright-infringing activity; do not redistribute modified APKs, game files, or outputs with verification bypassed.
 
 ---
 
@@ -28,8 +30,9 @@ GUI features:
 - **1. Check compatibility**: shows package name/version, PairIP, hook hits, missing items, and patchability;
 - **2. Patch APK & sign**: runs patching and v2 signing on a background thread, then lists install/permission/mod/log steps;
 - **Convert mod JAR -> DEX**: invokes `pack-mod` to convert JVM code mods into DEX jars;
-- **Open key folder**: opens the default signing key directory; the UI hint shows the default key path.
-- The original APK is never modified; failures/incompatibilities (PairIP active, already patched, missing required hooks) stop the process and show the reason in the log area.
+- **Open key folder**: opens the default signing key directory; the UI hint shows the default key path;
+- new **"I own a legitimate copy of Age of History 3"** checkbox: patching is refused with the disclaimer shown unless it is ticked (legitimate-copy confirmation is required before PairIP is touched).
+- The original APK is never modified; failures/incompatibilities (already patched, missing required hooks, unrecognized PairIP layout) stop the process and show the reason in the log area; when PairIP is detected it is neutralized automatically after the legitimate-copy confirmation, then the runtime is injected.
 
 ### 1.1 Check APK compatibility
 
@@ -39,11 +42,11 @@ java -jar sheep-mobile-patcher.jar info <game.apk>
 java -jar sheep-mod/.sheep/bin/sheep-cli.jar mobile info <game.apk>
 ```
 
-Checks include: package name/version, DEX count and class count, PairIP status, whether all 33 hook targets are present, and whether it has already been patched. The APK to patch must satisfy:
+Checks include: package name/version, DEX count and class count, PairIP status (`absent` / `active` (with the still-live gates listed) / `neutralized`), whether all 33 hook targets are present, and whether it has already been patched. The APK to patch must satisfy:
 
 - it is a complete *Age of History 3* (`age.of.history3.lukasz.jakowski`) APK (v1.035 validated);
-- **PairIP integrity checks are neutralized** (`SignatureCheck.verifyIntegrity` returns empty, `VMRunner.invoke` returns null). Re-signing an official APK with active PairIP makes it fail to start, so the tool rejects it directly and explains why; it does not bypass Google licensing;
-- required hooks `AA_Game.create()V` and `FileManager.loadFile(String)` exist (missing optional hooks are only logged and do not block patching).
+- required hooks `AA_Game.create()V` and `FileManager.loadFile(String)` exist (missing optional hooks are only logged and do not block patching);
+- if the APK contains PairIP (`PairIP: active` or `neutralized`), you must own a legitimate copy and pass `--i-own-the-game` when patching (tick the checkbox in the GUI). The tool first neutralizes PairIP's integrity/licence/native-VM gates, then re-signs and injects the runtime; unrecognized PairIP layouts are refused (see the PairIP subsection in 1.2).
 
 ### 1.2 Generate a patched APK
 
@@ -62,14 +65,46 @@ Available options:
 | `--hook <owner#method(descriptor)>` | Repeatable; generates a generic smali wrapper for any hookable method (`GenericSmaliPatcher`), dispatched at runtime through `MethodHooks` |
 | `--hook-file <json>` | Reads hook targets from JSON: array of strings, `{"hooks":[...]}`, or an `index-apk` index (selects methods with `"hook": true` by default) |
 | `--hook-all-hookable` | Generates wrappers for all `"hookable": true` methods in the index/file (not enabled unless `--hook`/`--hook-file` is specified) |
-| `--dry-run` | Check only, write no output |
+| `--i-own-the-game` | Confirms that you own a legitimate copy of *Age of History 3*. Required when the input APK contains PairIP (patching is refused otherwise); when passed, `patch` neutralizes PairIP before injecting the runtime. Also mandatory for the `pairip` subcommand |
+| `--dry-run` | Check only, write no output (still requires `--i-own-the-game` when the input contains PairIP) |
 
 Output APK will:
 
 - rename the 33 target methods to `sheep$orig$<method-name>` and append same-named wrapper methods calling `sheep.mobile.MobileHooks`;
 - add the runtime DEX (`classes2.dex`, etc.) and marker `META-INF/sheep-mobile.json`;
 - add `MANAGE_EXTERNAL_STORAGE`, `READ_EXTERNAL_STORAGE(maxSdk=32)`, `WRITE_EXTERNAL_STORAGE(maxSdk=29)`, `INTERNET`, `ACCESS_NETWORK_STATE`, optional `--permission` permissions, and `requestLegacyExternalStorage="true"` to `AndroidManifest.xml`;
+- if the input contains PairIP: disable the `SignatureCheck` / `VMRunner` / `StartupLauncher` gates and remove the `com.android.vending.CHECK_LICENSE` permission and any `com.pairip.*` manifest components; keep the `com.pairip.application.Application` shell when it carries the string vault (see the PairIP subsection below); `libpairipcore.so` and IAP assets stay in the APK but are never loaded;
 - re-sign with APK Signature Scheme v2 using `apksig` (minSdk 26 / Android 8.0+ needs no v1; verified with `apksigner verify`).
+
+#### PairIP neutralization (0.9.7, legitimate copies only)
+
+> **Disclaimer**: this feature is provided only for study, research, and so that players who have purchased a legitimate copy of *Age of History 3* can run mods / a mod loader on their own lawful copy. Passing `--i-own-the-game` confirms that you own a legitimate copy; do not use it for pirated copies, paid-content cracking, licence evasion, or redistribution of modified APKs / game files.
+
+AoH3's PairIP consists of the `com.pairip.application.Application` shell, the `StartupLauncher` / `VMRunner` + `libpairipcore.so` native VM, `SignatureCheck` signature verification, `com.pairip.licensecheck.*` licence checks, and the `com.android.vending.CHECK_LICENSE` permission in the manifest. The shell's `<init>/<clinit>` also performs PairIP string-vault initialization (writing string constants into static fields of many obfuscated classes); deleting or replacing the shell outright leaves those strings null and crashes the game.
+
+The `pairip` subcommand performs only the minimal neutralization and re-sign, without injecting the sheep runtime:
+
+```bash
+java -jar sheep-mobile-patcher.jar pairip <legit-game.apk> --i-own-the-game -o game-pairip.apk
+```
+
+When `patch` detects PairIP and `--i-own-the-game` is passed, it performs the same neutralization automatically before injecting the runtime (recommended one-step flow):
+
+```bash
+java -jar sheep-mobile-patcher.jar patch <legit-game.apk> --i-own-the-game -o game-sheep.apk
+```
+
+What `PairipPatcher` does:
+
+- `VMRunner.<clinit>` becomes `return-void`, so `libpairipcore.so` is never loaded;
+- `VMRunner.invoke(String, Object[])` returns `null`, so the native VM startup program, licence checks, and virtualized helper methods never execute;
+- `SignatureCheck.verifyIntegrity(Context)` becomes a no-op and `verifySignatureMatches(String)` always returns `true`;
+- `StartupLauncher.launch()` becomes a no-op;
+- `AndroidManifest.xml` is cleaned of the `com.android.vending.CHECK_LICENSE` permission and any `com.pairip.*` components / meta-data; if the `Application` shell has no string vault (no static string writes), `android:name` is restored to its superclass;
+- the string-vault-carrying `com.pairip.application.Application` is kept as the manifest Application (its PairIP calls are all short-circuited by the stubs above); no game code is changed and no paid content / in-app purchase is unlocked;
+- `libpairipcore.so` and IAP assets under `assets/` remain in the APK but are never loaded; the output is re-signed with a new key using v2; the input APK is never modified.
+
+PairIP states reported by `info`: `absent` (no PairIP), `active` (live gates found; `patch`/`pairip` will neutralize them), `neutralized` (all gates are already stubs). A `pairip` output has no sheep marker/runtime and can still be passed to `patch ... --i-own-the-game` to inject the runtime. Only the AoH3 v1.035 layout and a 2026 repackage with the same layout have been validated; other/newer PairIP variants that cannot be recognized or lack target methods are refused with the unpatched gates listed, so the tool never outputs an APK that might fail to start.
 
 #### Generic method hooks, APK indexing, and version diff (0.9.6)
 
@@ -141,7 +176,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 The 0.9.0 shared baseline is also available in the mobile runtime: declarative rules (`custom.sheep.rules` in `mod.json`, no JS needed), `SheepApi.runSelfTest()` (writes `.sheep/reports/selftest-report.json`), `SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay hot reload, `LoaderContext.readResource()` per-mod resource reads, and `SheepApi.mods()` includes built-in `sheep.api`. DEX code classes themselves do not support hot reload.
 
-0.9.3 synchronized the PC shared baseline: `Adapter.VERSION_CODE = 903`, numeric `UpdateChecker` comparison, `UiRuntime` input/default CJK font fixes, and the `SheepApiRuntime` 8218 easter egg entered this repository via shared source; `UiRuntime` skips desktop AWT resolution detection and prompts on Android (mobile does not show the desktop "resolution differs from screen resolution" dialog). `sheep-mobile-*` modules and the 33 DEX hook wrapper points keep their mobile implementation and limitations; 0.9.5 synchronized `schemaVersion: 3` manifests, `custom.sheep`, `environment` platform filtering, and built-in `sheep.api` virtual dependency. 0.9.6 synchronized generic method hooks (`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` runtime), `index-apk`/`diff-index` tools, object access, save sidecar, `UiInput`/`MapView`, scenario editor, and UFMS reservation interfaces, and added the `Save_1` exception callback.
+0.9.3 synchronized the PC shared baseline: `Adapter.VERSION_CODE = 903`, numeric `UpdateChecker` comparison, `UiRuntime` input/default CJK font fixes, and the `SheepApiRuntime` 8218 easter egg entered this repository via shared source; `UiRuntime` skips desktop AWT resolution detection and prompts on Android (mobile does not show the desktop "resolution differs from screen resolution" dialog). `sheep-mobile-*` modules and the 33 DEX hook wrapper points keep their mobile implementation and limitations; 0.9.5 synchronized `schemaVersion: 3` manifests, `custom.sheep`, `environment` platform filtering, and built-in `sheep.api` virtual dependency. 0.9.6 synchronized generic method hooks (`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` runtime), `index-apk`/`diff-index` tools, object access, save sidecar, `UiInput`/`MapView`, scenario editor, and UFMS reservation interfaces, and added the `Save_1` exception callback. 0.9.7 adds PairIP neutralization: the `pairip` subcommand and `patch --i-own-the-game` (legitimate copies only) disable AoH3's PairIP integrity/licence/native-VM gates, clean manifest gates, and keep the string-vault shell; `PairipPatcher` + `ManifestPatcher` node-tree rewrite + synthetic-APK end-to-end tests; `info` now treats handleable `PairIP: active` as patchable and lists the live gates.
 
 ### 1.6 GUI manager
 
@@ -205,9 +240,10 @@ The runtime also calls `SheepApiRuntime.onGameReady/onFrame/onShutdown/onDateCha
 - Disabling mods: write `disabledMods=mod.a,mod.b` in `sheep-mobile.properties`; safe mode: write `safeMode=true` (still initializes API and writes logs, but loads no mods and installs no overlay).
 - Permission not granted: `.sheep/logs` will not be created (shared directory not writable); check logcat or "All files access" in system settings.
 - Game fails to start after patching:
-  1. Confirm the input APK's PairIP is neutralized (`info` shows `PairIP: neutralized`);
+  1. Confirm `info` on the output APK shows `PairIP: neutralized` (when the input shows `PairIP: active`, `patch` neutralizes it with `--i-own-the-game`; if the tool says the PairIP layout is unrecognized, that PairIP variant is not supported yet);
   2. Confirm the old version was uninstalled and the APK signed with the new key is installed;
   3. Use `--dry-run` to view the hook report; if no `.sheep/logs` exists at all, check storage permission.
+- Message `Refusing to patch/re-sign it without --i-own-the-game`: the APK contains PairIP. Only add `--i-own-the-game` (tick the GUI checkbox) when you own a legitimate copy of *Age of History 3*; the tool will disable PairIP first and continue.
 - Runtime failures never crash the game: any startup exception is caught, logged, and the game enters "vanilla mode without mods".
 
 ---
@@ -260,27 +296,32 @@ cd "$HOME/sheep"
 
 - `info`, `patch --dry-run`, and `pack-mod` have been validated on desktop with Java 17 + `-Djava.awt.headless=true -Xmx1g`; the full patching flow depends on remaining phone memory/storage.
 - Use no `gui` in the pure CLI Termux environment; add `-Djava.awt.headless=true` to avoid opening Swing.
-- Place the input APK somewhere Termux can read (e.g., `~/storage/downloads/aoh3-anz.apk`, or copy it to `$HOME` first).
+- Place the input APK somewhere Termux can read (e.g., `~/storage/downloads/aoh3.apk`, or copy it to `$HOME` first).
 
 ### 5.2 Check, dry-run, and patch
 
 ```bash
-INPUT=~/storage/downloads/aoh3-anz.apk
+INPUT=~/storage/downloads/aoh3.apk   # a legitimate APK you purchased
 
 java -Djava.awt.headless=true -Xmx1g \
   -jar sheep-mobile-patcher.jar info "$INPUT"
 
 java -Djava.awt.headless=true -Xmx1g \
-  -jar sheep-mobile-patcher.jar patch "$INPUT" --dry-run
+  -jar sheep-mobile-patcher.jar patch "$INPUT" --dry-run --i-own-the-game
+
+# optional: neutralize PairIP and re-sign only (no runtime injected)
+java -Djava.awt.headless=true -Xmx1g \
+  -jar sheep-mobile-patcher.jar pairip "$INPUT" --i-own-the-game \
+  -o "$HOME/tmp/aoh3-pairip.apk"
 
 java -Djava.awt.headless=true -Xmx1g \
   -Djava.io.tmpdir="$HOME/tmp" \
-  -jar sheep-mobile-patcher.jar patch "$INPUT" \
+  -jar sheep-mobile-patcher.jar patch "$INPUT" --i-own-the-game \
   -o "$HOME/tmp/aoh3-sheep.apk"
 ```
 
-- `info` must show `PairIP: neutralized`, `hooks: 33/33 found`, `already patched: false`, otherwise the patcher refuses to proceed.
-- The original APK is never modified, and the output path must differ from the input.
+- `info` on a legitimate untouched APK may show `PairIP: active` (with the live gates listed); this is handleable: `patch`/`pairip` neutralizes it when `--i-own-the-game` is passed, and `info` on the output should show `PairIP: neutralized` and `hooks: 33/33 found`. The input must still have `already patched: false`. If the tool reports an unrecognized PairIP layout it refuses, avoiding an APK that would fail to start.
+- `--i-own-the-game` is the legitimate-copy confirmation: only players who own a legitimate copy of *Age of History 3* may use it; the original APK is never modified and the output path must differ from the input.
 - After completion, copy the output to shared storage and open it with the system installer:
 
 ```bash

@@ -5,7 +5,7 @@
   "displayName": "Age of History 3 Steam game.jar 2026-12-19",
   "exeSha256": "d27fbd4db0c335be1e3ae532d06f1483984f22a9538c735b2d84f4773b5c496d",
   "exeSize": 22480739,
-  "loaderApi": "0.9.6",
+  "loaderApi": "0.9.7",
   "classHashes": {
     "aoc/kingdoms/lukasz/jakowski/AA_Game": "66adeb8d309ae01279f7d459b3cfbc42eb3f967265e3b1f24f3bf51e5f55dcf2",
     "aoc/kingdoms/lukasz/jakowski/FileManager": "a22f420f69ce64f5cfeadc386cae859ecf2261fa95e7a8fdb6456e7c89d9fc77",

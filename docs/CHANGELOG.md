@@ -2,6 +2,20 @@
 
 # 更新日志
 
+## 0.9.7 — PairIP 停用（仅限正版副本）与 `pairip` 子命令
+
+> **免责声明**：PairIP 停用仅用于学习、研究，以及让**已购买正版《Age of History 3》**的玩家在自己合法持有的副本上使用 Mod / Mod 加载器。使用该功能必须传入 `--i-own-the-game`（GUI 勾选正版确认复选框），表示确认自己拥有从 Google Play 等正规渠道购买的正版游戏。严禁用于盗版、破解付费内容、规避许可校验或任何侵犯著作权的行为；请勿分发修改后的 APK、游戏资源或绕过校验的产物。
+
+- **PairIP 停用（Android patcher）**：新增 `PairipPatcher`，在 baksmali/smali 阶段停用 AoH3 PairIP 的完整性 / 许可 / 原生 VM 入口：
+  - `VMRunner.<clinit>` 改为 `return-void`（永不加载 `libpairipcore.so`）；`VMRunner.invoke(String, Object[])` 返回 `null`（原生 VM 启动程序、许可校验与虚拟化辅助方法不再执行）；`SignatureCheck.verifyIntegrity(Context)` 空返回、`verifySignatureMatches(String)` 恒为 `true`；`StartupLauncher.launch()` 空返回；
+  - `ManifestPatcher` 重写为 AXML 节点树编辑器：清理 `com.android.vending.CHECK_LICENSE` 权限与 `com.pairip.*` 组件 / meta-data；若外壳不含 string vault 则把 `android:name` 还原为父类；含 string vault 时保留 `com.pairip.application.Application` 外壳（其 `<init>/<clinit>` 承担 1500+ 静态字符串初始化，直接删除会让游戏崩溃），其 PairIP 调用均被上述桩截断；
+  - 不改动任何游戏代码、不涉及付费内容 / 内购解锁；`libpairipcore.so` 与 IAP 资源保留但不会被加载；输入 APK 永不被修改，输出重新 v2 签名。
+- **正版确认门禁与免责声明**：输入含 PairIP 时，`patch` / `pairip` 必须传 `--i-own-the-game`（GUI 需勾选“I own a legitimate copy of Age of History 3”复选框），否则拒绝并打印中英文免责声明；`patch --dry-run` 同样需要该确认。
+- **独立 `pairip` 子命令**：`sheep-mobile-patcher pairip <apk> --i-own-the-game [-o out.apk] [--ks ...] [--dry-run]` 只停用 PairIP 并重签名（不注入 sheep 运行时 / 不写 marker）；输出可继续交给 `patch ... --i-own-the-game` 注入运行时。`sheep-installer.jar mobile pairip ...` 与 `--i-own-the-game` 转发同步支持。
+- **检测与报告**：`inspect`/`info` 使用 `PairipPatcher` 报告 `absent` / `active`（列出 live gates 与仍启用的 `VMRunner.<clinit>` 原生加载）/ `neutralized`；可处理的 `PairIP: active` 视为兼容（不再直接拒绝），未识别的 PairIP 布局会被拒绝并报告缺失入口；`patch` 完成后报告 `PairIP: neutralized`，marker 增加 `pairipNeutralized` 字段。
+- **测试**：新增 `PairipPatcherTest`（4 个入口识别 / 空桩 / string vault 外壳保留 / 薄外壳还原 / 幂等 / 未识别布局）、`ManifestPatcherTest` PairIP 清理与替换用例、`ApkPatcherPairipTest`（合成 PairIP APK 端到端：无确认拒绝、`patch` 停用并注入运行时、`pairip` 仅停用、输出再 `patch`、无 PairIP 拒绝）；更新 `ApkPatcherIntegrationTest`。已在真实 AoH3 v1.035 `classes.dex` 上验证：active 4 入口 → `neutralized`、hooks 33/33、`apksigner verify` v2 通过。
+- **版本同步**：版本号同步到 **0.9.7**（`pom.xml`、`Adapter.LOADER_VERSION/API_VERSION = 0.9.7`、`Adapter.VERSION_CODE = 907`、`SheepApi.API_VERSION`、安装器常量、适配器 `loaderApi`、示例与 API `mod.json`、打包脚本、CI 预期文件名与函数表站点 `site/sheep-api`）；文档同步免责声明、`pairip` 命令、Termux 用法、验收清单与平台矩阵。
+
 ## 0.9.6 — 通用方法 Hook、对象/存档扩展、UI/地图/编辑器与 UFMS 预留
 
 - **通用方法级 Hook（PC + Android）**：新增 `sheep.api.hook.MethodHooks` / `MethodHook` / `MethodHookContext` / `MethodInfo` / `HookOperation` / `HookRegistration`，支持 `before/after`、修改参数、修改返回值、跳过原方法、`self` 引用、异常隔离、优先级排序、稳定 ID 别名、方法索引 JSON 加载与能力查询；`SheepApi.methodHooks()` 为公开入口，`SheepApiRuntime` 启动时自动读取 `sheep-mod/.sheep/method-index.json`。

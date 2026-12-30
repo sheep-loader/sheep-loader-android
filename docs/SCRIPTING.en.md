@@ -1,6 +1,6 @@
 [中文](SCRIPTING.md) | [English](SCRIPTING.en.md)
 
-# Sheep Script Mods (JavaScript, 0.9.6)
+# Sheep Script Mods (JavaScript, 0.9.7)
 
 If you do not want to write Java, you can still make code mods: a script mod is an ordinary data mod (folder or `.jar`) that declares one or more JS files in `custom.sheep.scripts` in `mod.json`; they run through the Nashorn engine in the game's bundled JRE 8 without compilation.
 

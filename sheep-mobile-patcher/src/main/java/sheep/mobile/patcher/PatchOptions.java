@@ -19,6 +19,14 @@ public final class PatchOptions {
     public File hookFile;
     /** When using an index hook file, select every method marked hookable. */
     public boolean hookAllHookable;
+    /**
+     * User acknowledgement that they own a legitimate copy of Age of History 3.
+     * Required whenever the input APK still contains PairIP (before PairIP gates
+     * are disabled or kept disabled); see {@link PairipPatcher#DISCLAIMER}.
+     */
+    public boolean ownLegitCopy;
+    /** PairIP-only mode: disable PairIP and re-sign, without injecting the sheep runtime. */
+    public boolean pairipOnly;
     public boolean dryRun;
     public boolean quiet;
 }

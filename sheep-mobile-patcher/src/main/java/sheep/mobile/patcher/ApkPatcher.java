@@ -2,13 +2,10 @@ package sheep.mobile.patcher;
 
 import org.jf.baksmali.Baksmali;
 import org.jf.baksmali.BaksmaliOptions;
-import org.jf.dexlib2.Opcode;
 import org.jf.dexlib2.Opcodes;
 import org.jf.dexlib2.dexbacked.DexBackedDexFile;
 import org.jf.dexlib2.iface.ClassDef;
 import org.jf.dexlib2.iface.Method;
-import org.jf.dexlib2.iface.MethodImplementation;
-import org.jf.dexlib2.iface.instruction.Instruction;
 import org.jf.smali.Smali;
 import org.jf.smali.SmaliOptions;
 import pxb.android.axml.AxmlReader;
@@ -30,7 +27,6 @@ import java.util.Comparator;
 import java.util.Enumeration;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -91,15 +87,11 @@ public final class ApkPatcher {
             }
             Map<String, Map<String, Integer>> methods = new HashMap<String, Map<String, Integer>>();
             int classCount = 0;
-            boolean pairipClasses = false;
             for (Map.Entry<String, byte[]> d : dexes.entrySet()) {
                 DexBackedDexFile dex = new DexBackedDexFile(Opcodes.forApi(26), d.getValue());
                 for (ClassDef c : dex.getClasses()) {
                     classCount++;
                     String owner = internalName(c.getType());
-                    if ("com/pairip/SignatureCheck".equals(owner) || "com/pairip/VMRunner".equals(owner)) {
-                        pairipClasses = true;
-                    }
                     Map<String, Integer> ms = methods.get(owner);
                     if (ms == null) {
                         ms = new HashMap<String, Integer>();
@@ -111,7 +103,10 @@ public final class ApkPatcher {
                 }
             }
             report.classCount = classCount;
-            report.pairip = checkPairip(dexes, pairipClasses);
+            PairipPatcher.Inspection pi = PairipPatcher.inspect(dexes);
+            report.pairip = pi.state;
+            report.pairipRecognized = pi.recognized;
+            report.pairipActiveGates.addAll(pi.activeGates);
             for (MobileHookSpec spec : MobileHookSpec.ALL) {
                 Map<String, Integer> ms = methods.get(spec.owner);
                 Integer flags = ms == null ? null : ms.get(spec.method + spec.desc);
@@ -136,8 +131,13 @@ public final class ApkPatcher {
             if (report.alreadyPatched) {
                 report.notes.add("APK already contains " + MARKER_ENTRY + "; refusing to patch twice");
             }
-            if ("active".equals(report.pairip)) {
-                report.notes.add("PairIP integrity check is still active; patching/re-signing this APK would break it. Use an APK whose PairIP checks are already disabled.");
+            if (pi.active()) {
+                if (pi.recognized) {
+                    report.notes.add("PairIP protection detected (live gates: " + pi.activeGates + "); patch will neutralize it. "
+                            + "Only patch a legitimate copy you own (--i-own-the-game).");
+                } else {
+                    report.notes.add("PairIP classes are present but this layout is not recognized; patch will refuse unless the known gates can be neutralized.");
+                }
             }
             return report;
         } catch (IOException e) {
@@ -155,22 +155,32 @@ public final class ApkPatcher {
             opts = new PatchOptions();
         }
         PatchReport report = inspect(input);
-        if (report.alreadyPatched) {
+        final boolean pairipOnly = opts.pairipOnly;
+        final boolean pairipPresent = !"absent".equals(report.pairip);
+        if (!pairipOnly && report.alreadyPatched) {
             throw new PatchException("APK already patched (found " + MARKER_ENTRY + ")");
         }
-        if ("active".equals(report.pairip)) {
-            throw new PatchException("PairIP integrity check is still active in this APK; refusing to patch/re-sign it. Use an APK with PairIP checks already disabled.");
+        if (pairipOnly && !pairipPresent) {
+            throw new PatchException("PairIP was not found in this APK; nothing to disable.");
         }
-        if (!report.missingRequired.isEmpty()) {
+        if (pairipPresent && !opts.ownLegitCopy) {
+            throw new PatchException(PairipPatcher.DISCLAIMER + "\n"
+                    + "PairIP protection is present in this APK. Refusing to patch/re-sign it without --i-own-the-game "
+                    + "(you must own a legitimate copy of Age of History 3).");
+        }
+        if (!pairipOnly && !report.missingRequired.isEmpty()) {
             throw new PatchException("required hook targets are missing: " + report.missingRequired);
         }
         if (opts.dryRun) {
+            if (pairipPresent) {
+                report.notes.add("dry-run: PairIP would be neutralized (legitimate copy acknowledged via --i-own-the-game)");
+            }
             report.notes.add("dry-run: no output written");
             report.elapsedMs = System.currentTimeMillis() - start;
             return report;
         }
         File output = opts.output != null ? opts.output
-                : new File(input.getParentFile(), stripApk(input.getName()) + "-sheep.apk");
+                : new File(input.getParentFile(), stripApk(input.getName()) + (pairipOnly ? "-pairip.apk" : "-sheep.apk"));
         try {
             if (input.getCanonicalFile().equals(output.getCanonicalFile())) {
                 throw new PatchException("output must differ from the input APK; the original is never modified");
@@ -184,9 +194,12 @@ public final class ApkPatcher {
         File unsigned = null;
         try {
             tmp = Files.createTempDirectory("sheep-mobile-patch-");
-            byte[] runtimeDex = readResource("/sheep/mobile/runtime.dex");
-            if (runtimeDex == null || runtimeDex.length < 100) {
-                throw new PatchException("embedded runtime dex is missing from the patcher build (run scripts/build-mobile-runtime.sh)");
+            byte[] runtimeDex = null;
+            if (!pairipOnly) {
+                runtimeDex = readResource("/sheep/mobile/runtime.dex");
+                if (runtimeDex == null || runtimeDex.length < 100) {
+                    throw new PatchException("embedded runtime dex is missing from the patcher build (run scripts/build-mobile-runtime.sh)");
+                }
             }
             Map<String, byte[]> replacements = new LinkedHashMap<String, byte[]>();
             Map<String, byte[]> additions = new LinkedHashMap<String, byte[]>();
@@ -208,7 +221,7 @@ public final class ApkPatcher {
                     }
                 }
             }
-            if (marker) {
+            if (!pairipOnly && marker) {
                 throw new PatchException("APK already patched");
             }
             if (dexes.isEmpty()) {
@@ -246,33 +259,47 @@ public final class ApkPatcher {
             }
 
             stage("baksmali", tStage, start); tStage = System.currentTimeMillis();
-            // 2. inject wrappers
-            SmaliPatcher.Result sr = new SmaliPatcher().patch(smaliRoots);
-            report.notes.addAll(sr.notes);
-            if (!sr.missingRequired.isEmpty()) {
-                throw new PatchException("required hook targets are missing: " + sr.missingRequired);
+            // 2. neutralize PairIP (integrity/licence/native-VM gates only; string vault untouched)
+            PairipPatcher.Result pr = PairipPatcher.patchSmali(smaliRoots);
+            report.notes.addAll(pr.notes);
+            if (!pr.missing.isEmpty()) {
+                report.notes.add("PairIP targets not present (skipped): " + pr.missing);
             }
-            List<GenericHookSpec> genericSpecs = new ArrayList<GenericHookSpec>(GenericHookSpec.collect(opts));
-            Set<String> genericKeys = new HashSet<String>();
-            for (GenericHookSpec g : genericSpecs) genericKeys.add(g.key);
-            for (String selector : SettlementHookCatalog.selectors()) {
-                try {
-                    GenericHookSpec g = GenericHookSpec.parseOptionalSelector(selector);
-                    if (genericKeys.add(g.key)) genericSpecs.add(g);
-                } catch (IllegalArgumentException ignored) {
+            if (pairipPresent) {
+                verifyPairipNeutralized(report, pr);
+            }
+            // 3. inject sheep wrappers (skipped in pairip-only mode)
+            SmaliPatcher.Result sr = new SmaliPatcher.Result();
+            GenericSmaliPatcher.Result gr = new GenericSmaliPatcher.Result();
+            if (!pairipOnly) {
+                sr = new SmaliPatcher().patch(smaliRoots);
+                report.notes.addAll(sr.notes);
+                if (!sr.missingRequired.isEmpty()) {
+                    throw new PatchException("required hook targets are missing: " + sr.missingRequired);
                 }
+                List<GenericHookSpec> genericSpecs = new ArrayList<GenericHookSpec>(GenericHookSpec.collect(opts));
+                Set<String> genericKeys = new HashSet<String>();
+                for (GenericHookSpec g : genericSpecs) genericKeys.add(g.key);
+                for (String selector : SettlementHookCatalog.selectors()) {
+                    try {
+                        GenericHookSpec g = GenericHookSpec.parseOptionalSelector(selector);
+                        if (genericKeys.add(g.key)) genericSpecs.add(g);
+                    } catch (IllegalArgumentException ignored) {
+                    }
+                }
+                gr = new GenericSmaliPatcher(genericSpecs).patch(smaliRoots);
+                report.notes.addAll(gr.notes);
+                if (!gr.missingRequired.isEmpty()) {
+                    throw new PatchException("requested generic hook targets are missing: " + gr.missingRequired);
+                }
+                for (GenericHookSpec g : gr.applied) {
+                    report.notes.add("generic hook wrapped: " + g.signature());
+                }
+                sr.changedRoots.addAll(gr.changedRoots);
             }
-            GenericSmaliPatcher.Result gr = new GenericSmaliPatcher(genericSpecs).patch(smaliRoots);
-            report.notes.addAll(gr.notes);
-            if (!gr.missingRequired.isEmpty()) {
-                throw new PatchException("requested generic hook targets are missing: " + gr.missingRequired);
-            }
-            for (GenericHookSpec g : gr.applied) {
-                report.notes.add("generic hook wrapped: " + g.signature());
-            }
-            sr.changedRoots.addAll(gr.changedRoots);
+            sr.changedRoots.addAll(pr.changedRoots);
 
-            stage("wrapper", tStage, start); tStage = System.currentTimeMillis();
+            stage("pairip+wrapper", tStage, start); tStage = System.currentTimeMillis();
             // 3. reassemble modified dex files
             for (Map.Entry<Path, String> e : rootToDex.entrySet()) {
                 Path root = e.getKey();
@@ -291,35 +318,44 @@ public final class ApkPatcher {
             }
 
             stage("smali", tStage, start); tStage = System.currentTimeMillis();
-            // 4. manifest permissions
-            ManifestPatcher.Result mr = ManifestPatcher.patch(manifestBytes, opts.extraPermissions);
+            // 4. manifest: PairIP cleanup always; mod permissions/legacy flag only in normal mode
+            ManifestPatcher.Result mr = ManifestPatcher.patch(manifestBytes,
+                    pairipOnly ? null : opts.extraPermissions,
+                    pr.applicationClassReplacement,
+                    !pairipOnly);
             replacements.put("AndroidManifest.xml", mr.bytes);
             report.addedPermissions.addAll(mr.addedPermissions);
+            for (String removed : mr.removedPairip) {
+                report.notes.add("PairIP manifest cleanup: removed " + removed);
+            }
 
-            // 5. runtime dex + marker (+ optional mod dir override asset)
-            int maxDex = 0;
-            for (String n : dexNames) {
-                maxDex = Math.max(maxDex, dexIndex(n));
+            // 5. runtime dex + marker (+ optional mod dir override asset), normal mode only
+            if (!pairipOnly) {
+                int maxDex = 0;
+                for (String n : dexNames) {
+                    maxDex = Math.max(maxDex, dexIndex(n));
+                }
+                String runtimeName = "classes" + (maxDex + 1) + ".dex";
+                additions.put(runtimeName, runtimeDex);
+                report.runtimeDexName = runtimeName;
+                String modDir = opts.modDir == null || opts.modDir.trim().isEmpty() ? DEFAULT_MOD_DIR : opts.modDir.trim();
+                if (!modDir.startsWith("/")) {
+                    throw new PatchException("--mod-dir must be an absolute Android path (for example " + DEFAULT_MOD_DIR + ")");
+                }
+                if (!DEFAULT_MOD_DIR.equals(modDir)) {
+                    additions.put("assets/" + MOD_DIR_ASSET, (modDir + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+                String markerJson = "{\n"
+                        + "  \"tool\": \"sheep-mobile-patcher\",\n"
+                        + "  \"version\": \"" + Adapter.LOADER_VERSION + "\",\n"
+                        + "  \"adapter\": \"" + SheepMobileConst.ADAPTER_ID + "\",\n"
+                        + "  \"runtimeDex\": \"" + runtimeName + "\",\n"
+                        + "  \"modDir\": \"" + modDir + "\",\n"
+                        + "  \"pairipNeutralized\": " + pairipPresent + ",\n"
+                        + "  \"hooks\": " + (sr.applied.size() + gr.applied.size()) + "\n"
+                        + "}\n";
+                additions.put(MARKER_ENTRY, markerJson.getBytes(StandardCharsets.UTF_8));
             }
-            String runtimeName = "classes" + (maxDex + 1) + ".dex";
-            additions.put(runtimeName, runtimeDex);
-            report.runtimeDexName = runtimeName;
-            String modDir = opts.modDir == null || opts.modDir.trim().isEmpty() ? DEFAULT_MOD_DIR : opts.modDir.trim();
-            if (!modDir.startsWith("/")) {
-                throw new PatchException("--mod-dir must be an absolute Android path (for example " + DEFAULT_MOD_DIR + ")");
-            }
-            if (!DEFAULT_MOD_DIR.equals(modDir)) {
-                additions.put("assets/" + MOD_DIR_ASSET, (modDir + "\n").getBytes(StandardCharsets.UTF_8));
-            }
-            String markerJson = "{\n"
-                    + "  \"tool\": \"sheep-mobile-patcher\",\n"
-                    + "  \"version\": \"" + Adapter.LOADER_VERSION + "\",\n"
-                    + "  \"adapter\": \"" + SheepMobileConst.ADAPTER_ID + "\",\n"
-                    + "  \"runtimeDex\": \"" + runtimeName + "\",\n"
-                    + "  \"modDir\": \"" + modDir + "\",\n"
-                    + "  \"hooks\": " + (sr.applied.size() + gr.applied.size()) + "\n"
-                    + "}\n";
-            additions.put(MARKER_ENTRY, markerJson.getBytes(StandardCharsets.UTF_8));
 
             // 6. repack unsigned + sign
             stage("manifest+marker", tStage, start); tStage = System.currentTimeMillis();
@@ -349,13 +385,21 @@ public final class ApkPatcher {
             report.certificateSha256 = ApkSignerHelper.certificateSha256(key);
             report.outputSize = output.length();
             report.patched = true;
-            report.hooksFound.clear();
-            for (MobileHookSpec spec : sr.applied) {
-                report.hooksFound.add(spec.id);
+            if (pairipPresent) {
+                report.pairip = "neutralized";
+                report.pairipActiveGates.clear();
+                report.notes.add("PairIP neutralized: native VM/signature/licence gates disabled and manifest gates removed "
+                        + "before re-signing (legitimate copy acknowledged via --i-own-the-game).");
             }
-            report.missingOptional.clear();
-            for (String m : sr.missingOptional) {
-                report.missingOptional.add(m);
+            if (!pairipOnly) {
+                report.hooksFound.clear();
+                for (MobileHookSpec spec : sr.applied) {
+                    report.hooksFound.add(spec.id);
+                }
+                report.missingOptional.clear();
+                for (String m : sr.missingOptional) {
+                    report.missingOptional.add(m);
+                }
             }
             report.elapsedMs = System.currentTimeMillis() - start;
             return report;
@@ -426,72 +470,25 @@ public final class ApkPatcher {
         return out;
     }
 
-    private static String checkPairip(Map<String, byte[]> dexes, boolean pairipClasses) {
-        if (!pairipClasses) {
-            return "absent";
+    /**
+     * Ensures the PairIP layout was recognized and that every live gate found by
+     * {@link #inspect} was actually neutralized in smali before we re-sign.
+     */
+    private static void verifyPairipNeutralized(PatchReport report, PairipPatcher.Result pr) throws PatchException {
+        if (!report.pairipRecognized) {
+            throw new PatchException("PairIP classes were found but this PairIP layout is not recognized "
+                    + "(expected SignatureCheck/VMRunner gates); refusing to produce an APK that may still fail verification.");
         }
-        boolean verifyStub = false;
-        boolean invokeStub = false;
-        boolean foundVerify = false;
-        boolean foundInvoke = false;
-        for (byte[] bytes : dexes.values()) {
-            DexBackedDexFile dex = new DexBackedDexFile(Opcodes.forApi(26), bytes);
-            for (ClassDef c : dex.getClasses()) {
-                String owner = internalName(c.getType());
-                if ("com/pairip/SignatureCheck".equals(owner)) {
-                    for (Method m : c.getMethods()) {
-                        if ("verifyIntegrity".equals(m.getName()) && "(Landroid/content/Context;)V".equals(descriptor(m))) {
-                            foundVerify = true;
-                            verifyStub = isImmediateReturnVoid(m);
-                        }
-                    }
-                } else if ("com/pairip/VMRunner".equals(owner)) {
-                    for (Method m : c.getMethods()) {
-                        if ("invoke".equals(m.getName()) && "(Ljava/lang/String;[Ljava/lang/Object;)Ljava/lang/Object;".equals(descriptor(m))) {
-                            foundInvoke = true;
-                            invokeStub = isNullReturnObject(m);
-                        }
-                    }
-                }
+        List<String> unpatched = new ArrayList<String>();
+        for (String gate : report.pairipActiveGates) {
+            if (!pr.applied.contains(gate)) {
+                unpatched.add(gate);
             }
         }
-        if ((foundVerify && verifyStub) && (!foundInvoke || invokeStub)) {
-            return "neutralized";
+        if (!unpatched.isEmpty()) {
+            throw new PatchException("unable to neutralize this PairIP layout; unpatched gate(s): " + unpatched
+                    + " (missing targets: " + pr.missing + ")");
         }
-        if (!foundVerify && !foundInvoke) {
-            return "absent";
-        }
-        return "active";
-    }
-
-    private static boolean isImmediateReturnVoid(Method m) {
-        MethodImplementation impl = m.getImplementation();
-        if (impl == null) {
-            return false;
-        }
-        Iterator<? extends Instruction> it = impl.getInstructions().iterator();
-        return it.hasNext() && it.next().getOpcode() == Opcode.RETURN_VOID;
-    }
-
-    private static boolean isNullReturnObject(Method m) {
-        MethodImplementation impl = m.getImplementation();
-        if (impl == null) {
-            return false;
-        }
-        Iterator<? extends Instruction> it = impl.getInstructions().iterator();
-        boolean first = false;
-        while (it.hasNext()) {
-            Opcode op = it.next().getOpcode();
-            if (!first) {
-                first = true;
-                if (op != Opcode.CONST_4 && op != Opcode.CONST_16 && op != Opcode.CONST) {
-                    return false;
-                }
-            } else {
-                return op == Opcode.RETURN_OBJECT;
-            }
-        }
-        return false;
     }
 
     private static String internalName(String type) {

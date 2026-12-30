@@ -29,7 +29,9 @@ class ManifestPatcherTest {
     private static final class Parsed {
         final List<String> permissions = new ArrayList<String>();
         final Map<String, String> maxSdk = new HashMap<String, String>();
+        final List<String> components = new ArrayList<String>();
         Boolean legacy;
+        String applicationName;
     }
 
     private static Parsed parse(byte[] axml) throws Exception {
@@ -57,9 +59,20 @@ class ManifestPatcherTest {
                                 @Override public void attr(String ns3, String n3, int res, int type, Object value) {
                                     if ("requestLegacyExternalStorage".equals(n3)) {
                                         p.legacy = Boolean.TRUE.equals(value);
+                                    } else if ("name".equals(n3)) {
+                                        p.applicationName = String.valueOf(value);
                                     }
                                 }
-                                @Override public NodeVisitor child(String a, String b) { return this; }
+                                @Override public NodeVisitor child(String a, final String b) {
+                                    return new NodeVisitor() {
+                                        @Override public void attr(String ns4, String n4, int res, int type, Object value) {
+                                            if ("name".equals(n4)) {
+                                                p.components.add(b + ":" + value);
+                                            }
+                                        }
+                                        @Override public NodeVisitor child(String c, String d) { return new NodeVisitor() {}; }
+                                    };
+                                }
                             };
                         }
                         return new NodeVisitor() {
@@ -139,5 +152,76 @@ class ManifestPatcherTest {
         }
         assertEquals(1, manageCount);
         assertEquals(Boolean.TRUE, p.legacy);
+    }
+
+    private static final String ANDROID_NS = "http://schemas.android.com/apk/res/android";
+
+    private static byte[] pairipManifest() throws Exception {
+        AxmlWriter w = new AxmlWriter();
+        NodeVisitor manifest = w.child(null, "manifest");
+        manifest.attr(null, "package", -1, NodeVisitor.TYPE_STRING, "age.of.history3.lukasz.jakowski");
+        NodeVisitor check = manifest.child(null, "uses-permission");
+        check.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "com.android.vending.CHECK_LICENSE");
+        check.end();
+        NodeVisitor camera = manifest.child(null, "uses-permission");
+        camera.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "android.permission.CAMERA");
+        camera.end();
+        NodeVisitor app = manifest.child(null, "application");
+        app.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "com.pairip.application.Application");
+        app.attr(ANDROID_NS, "allowBackup", 0x01010280, NodeVisitor.TYPE_INT_BOOLEAN, Boolean.TRUE);
+        NodeVisitor licenseActivity = app.child(null, "activity");
+        licenseActivity.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "com.pairip.licensecheck.LicenseActivity");
+        licenseActivity.end();
+        NodeVisitor licenseProvider = app.child(null, "provider");
+        licenseProvider.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "com.pairip.licensecheck.LicenseContentProvider");
+        licenseProvider.attr(ANDROID_NS, "authorities", 0x01010018, NodeVisitor.TYPE_STRING, "age.of.history3.lukasz.jakowski.pairip");
+        licenseProvider.end();
+        NodeVisitor meta = app.child(null, "meta-data");
+        meta.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "com.pairip.flag");
+        meta.attr(ANDROID_NS, "value", 0x01010024, NodeVisitor.TYPE_STRING, "true");
+        meta.end();
+        NodeVisitor realActivity = app.child(null, "activity");
+        realActivity.attr(ANDROID_NS, "name", 0x01010003, NodeVisitor.TYPE_STRING, "aoc.kingdoms.lukasz.jakowski.AndroidLauncher");
+        realActivity.attr(ANDROID_NS, "exported", 0x01010010, NodeVisitor.TYPE_INT_BOOLEAN, Boolean.TRUE);
+        realActivity.end();
+        app.end();
+        manifest.end();
+        return w.toByteArray();
+    }
+
+    @Test
+    void stripsPairipManifestGatesAndKeepsShellOrReplacesIt() throws Exception {
+        byte[] in = pairipManifest();
+
+        // Normal patch mode, keeping the PairIP shell (it carries the string vault).
+        ManifestPatcher.Result keep = ManifestPatcher.patch(in);
+        Parsed kp = parse(keep.bytes);
+        assertFalse(kp.permissions.contains("com.android.vending.CHECK_LICENSE"), kp.permissions.toString());
+        assertTrue(kp.permissions.contains("android.permission.CAMERA"), kp.permissions.toString());
+        assertTrue(kp.permissions.contains("android.permission.MANAGE_EXTERNAL_STORAGE"), kp.permissions.toString());
+        assertEquals("com.pairip.application.Application", kp.applicationName);
+        assertEquals(java.util.Arrays.asList("activity:aoc.kingdoms.lukasz.jakowski.AndroidLauncher"), kp.components);
+        assertEquals(Boolean.TRUE, kp.legacy);
+        assertTrue(keep.removedPairip.contains("uses-permission:com.android.vending.CHECK_LICENSE"), keep.removedPairip.toString());
+        assertTrue(keep.removedPairip.contains("activity:com.pairip.licensecheck.LicenseActivity"), keep.removedPairip.toString());
+        assertTrue(keep.removedPairip.contains("provider:com.pairip.licensecheck.LicenseContentProvider"), keep.removedPairip.toString());
+        assertTrue(keep.removedPairip.contains("meta-data:com.pairip.flag"), keep.removedPairip.toString());
+
+        // Shell replacement mode (thin shell without string vault).
+        ManifestPatcher.Result replaced = ManifestPatcher.patch(in, null, "android.app.Application");
+        Parsed rp = parse(replaced.bytes);
+        assertEquals("android.app.Application", rp.applicationName);
+        assertEquals(java.util.Arrays.asList("activity:aoc.kingdoms.lukasz.jakowski.AndroidLauncher"), rp.components);
+        assertFalse(rp.permissions.contains("com.android.vending.CHECK_LICENSE"));
+        assertTrue(rp.permissions.contains("android.permission.MANAGE_EXTERNAL_STORAGE"));
+
+        // PairIP-only mode: cleanup without adding mod permissions or legacy storage flag.
+        ManifestPatcher.Result only = ManifestPatcher.patch(in, null, null, false);
+        Parsed op = parse(only.bytes);
+        assertTrue(only.addedPermissions.isEmpty());
+        assertEquals(java.util.Arrays.asList("android.permission.CAMERA"), op.permissions);
+        assertNull(op.legacy);
+        assertEquals("com.pairip.application.Application", op.applicationName);
+        assertEquals(4, only.removedPairip.size(), only.removedPairip.toString());
     }
 }

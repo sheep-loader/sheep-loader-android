@@ -1,6 +1,6 @@
 [中文](MOD_FORMAT.md) | [English](MOD_FORMAT.en.md)
 
-# Mod 格式（0.9.6，schemaVersion 3）
+# Mod 格式（0.9.7，schemaVersion 3）
 
 > `mod.json` 自 **0.9.5** 起使用 Fabric 风格的 **`schemaVersion: 3`**。旧版 `schema: 2`（包括 `loaderApi`、`game`、`dependencies` 顶层字段）**不再兼容**：解析阶段会报 `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` 并禁用该 Mod；加载器不会尝试猜测或自动迁移旧清单。迁移对照见本文 §8。
 >
@@ -167,7 +167,7 @@ Fabric 风格的 `jars` 用于把额外的 JAR 加入代码类加载路径：
 ### 4.1 必需与可选依赖
 
 - `depends` 中的目标必须存在、未被禁用且版本满足至少一个范围（字符串内的“且”子句都满足，或数组中任意一个范围满足）；否则该 Mod 被禁用并在日志/`ModResolution.errors` 记录原因；依赖被禁用方声明的其它 Mod 会递归禁用。
-- 虚拟 Mod：`sheeploader` 始终存在，版本为当前加载器 API 版本（`Adapter.API_VERSION`，当前 `0.9.6`）。PC 端 `sheep.api` 来自实际的 `sheep-api.jar`；**Android 端**内置 API 自动满足 `sheep.api` 依赖（版本同为 `Adapter.API_VERSION`），无需安装 `sheep-api.jar`。
+- 虚拟 Mod：`sheeploader` 始终存在，版本为当前加载器 API 版本（`Adapter.API_VERSION`，当前 `0.9.7`）。PC 端 `sheep.api` 来自实际的 `sheep-api.jar`；**Android 端**内置 API 自动满足 `sheep.api` 依赖（版本同为 `Adapter.API_VERSION`），无需安装 `sheep-api.jar`。
 - `provides` 可以把本 Mod 暴露为多个别名 id；依赖、`recommends`、`suggests`、`breaks`、`conflicts` 引用别名时解析到提供者及其版本。
 - `recommends`/`suggests` 只在目标存在时参与加载顺序（提供者先于声明方）并记录版本不符日志，不会禁用声明方。
 - 非法版本范围在清单解析阶段就被拒绝，错误归属到该 Mod 包并禁用该 Mod，不会让整个解析过程抛异常。

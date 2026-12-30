@@ -1,6 +1,6 @@
 [中文](USAGE.md) | [English](USAGE.en.md)
 
-# Usage and Installation Guide (0.9.6)
+# Usage and Installation Guide (0.9.7)
 
 This guide covers the release package layout, PC shared baseline installation and launch, CLI tools, Android quick commands, safe mode, update checks, and mod development/distribution commands. For full Android steps and on-device notes see the [Android guide](MOBILE.en.md); for quick daily use see the root [README](../README.en.md); for development and building see [building](BUILDING.en.md).
 
@@ -18,14 +18,14 @@ Two directory layouts are supported: the legacy fat jar `aoh3.exe` and the new S
 
 ### Android (mobile)
 
-Android uses `sheep-mobile-patcher.jar` on a user-supplied APK (validated against v1.035, package `age.of.history3.lukasz.jakowski`); the APK's PairIP integrity check must be neutralized; `info` checks the 33 hook wrapper points, PairIP status, and whether it is already patched. See the [Android guide](MOBILE.en.md) for patching, signing, the shared mod directory, DEX code mods, and platform limitations.
+Android uses `sheep-mobile-patcher.jar` on a user-supplied APK (validated against v1.035, package `age.of.history3.lukasz.jakowski`); `info` checks the 33 hook wrapper points, PairIP status (`absent` / `active` / `neutralized`), and whether it is already patched. If the APK contains PairIP (as official builds do), you must own a legitimate copy of *Age of History 3* and pass `--i-own-the-game` to `patch` (or use the `pairip` subcommand to neutralize PairIP and re-sign only): the tool first disables PairIP's integrity / licence / native-VM gates, cleans the manifest gates, keeps the string-vault shell, then injects the runtime and re-signs. **Legitimate copies only; do not use it for pirated copies, paid-content cracking, licence evasion, or redistribution of modified APKs.** See the [Android guide](MOBILE.en.md) for patching, signing, the shared mod directory, DEX code mods, and platform limitations.
 
 ---
 
 ## 1. Release package layout
 
 ```text
-sheep-loader-0.9.6/
+sheep-loader-0.9.7/
 ├─ install.bat / uninstall.bat      # Windows install/uninstall (PC)
 ├─ install.sh  / uninstall.sh       # Linux (Wine running the Windows game)
 ├─ sheep-installer.jar              # PC GUI manager (double-click) + install/status/doctor/launch/check-update/gui/mobile etc.
@@ -127,7 +127,7 @@ java -jar sheep-cli.jar check-update --game-dir <game-dir> [--force]    # check 
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # auto-generate adapter for unknown/new game
 ```
 
-Update checks are offline by default; enable them by configuring an update source (`-Dsheep.updateUrl=...`, environment variable `SHEEP_UPDATE_URL`, or `sheep-mod/.sheep/update-source.txt`); the source returns `{"version":"0.9.6","versionCode":906,"url":"...","notes":"..."}`, and results are cached for 3 days. `versionCode` is an independent monotonically increasing numeric code (currently `Adapter.VERSION_CODE = 906`, written to `state.json` and visible in `status`/`version`); when present, updates are compared directly by numeric value, otherwise it falls back to component-wise numeric SemVer comparison (`0.9.114514 < 0.10.1`).
+Update checks are offline by default; enable them by configuring an update source (`-Dsheep.updateUrl=...`, environment variable `SHEEP_UPDATE_URL`, or `sheep-mod/.sheep/update-source.txt`); the source returns `{"version":"0.9.7","versionCode":907,"url":"...","notes":"..."}`, and results are cached for 3 days. `versionCode` is an independent monotonically increasing numeric code (currently `Adapter.VERSION_CODE = 907`, written to `state.json` and visible in `status`/`version`); when present, updates are compared directly by numeric value, otherwise it falls back to component-wise numeric SemVer comparison (`0.9.114514 < 0.10.1`).
 
 ### Linux (Wine running the Windows game)
 
@@ -184,7 +184,7 @@ The first-launch log should contain (with no other mods installed):
 ```text
 Registered Mixin config sheep-api.mixins.json from sheep.api
 Mixin subsystem ready
-Mod initializer finished: sheep.api 0.9.6 (sheep.api.SheepApiMod)
+Mod initializer finished: sheep.api 0.9.7 (sheep.api.SheepApiMod)
 Game ready (mods active=1, mixin configs=1)
 FrameEvent: frames=1
 ```
@@ -203,7 +203,7 @@ If you really need example mods for development/debugging, build the modules und
 - **Mod not recognized**: direct children of `sheep-mod/` only recognize folders containing `mod.json` and JARs whose filenames end strictly with `.jar`; `xxx.jar.bak`, `xxx.jar.1`, etc. are not recognized.
 - **Checking mods / override conflicts**: use `check-mod`, `preflight`, `dump-overlay`, `explain-path`, or the in-game Mod Manager's self-test/reload features.
 - **Blank Linux GUI manager**: `sheep-manager.sh` already sets `_JAVA_AWT_WM_NONREPARENTING=1`; set that environment variable yourself when running `java -jar sheep-installer.jar gui` manually.
-- **Android patch rejected**: if `info` shows PairIP still active, already patched, or missing required hooks, the tool stops; official APKs with active PairIP cannot be re-signed and used, and the tool does not bypass Google licensing—see the [Android guide](MOBILE.en.md).
+- **Android patch rejected**: the tool stops if `info` shows already patched, missing required hooks, or PairIP present without `--i-own-the-game`. An input with `PairIP: active` is handleable: owners of a legitimate copy of *Age of History 3* pass `--i-own-the-game` (tick the checkbox in the GUI), and `patch` neutralizes PairIP before injecting the runtime; the `pairip` subcommand can also neutralize PairIP and re-sign only. If the tool reports an unrecognized PairIP layout, that variant is not supported yet and the tool refuses instead of outputting an APK that might fail to start—see the [Android guide](MOBILE.en.md).
 - **Android install/startup failure**: uninstall the old version first (different signature), check that "All files access" is granted; logs are at `/storage/emulated/0/sheep-mod/.sheep/logs/latest.log` or `adb logcat -s SheepMobile`.
 - **Android code mod not loaded**: mobile only accepts DEX jars containing `mod.json` + `classes.dex`; convert ordinary JVM jars with `mobile pack-mod` first, and they must not contain `mixins`, Nashorn scripts, or `sheep/api/**` classes.
 - **More acceptance items**: see [testing](TESTING.en.md).
