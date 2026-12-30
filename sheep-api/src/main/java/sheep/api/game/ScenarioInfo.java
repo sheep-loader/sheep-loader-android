@@ -9,6 +9,11 @@ public final class ScenarioInfo extends ContentObject {
         this.tag = tag == null ? "" : tag;
     }
 
+    /** Wraps an existing scenario Details object (e.g. the scenario editor's active details). */
+    public static ScenarioInfo of(String tag, Object raw) {
+        return new ScenarioInfo(tag, raw);
+    }
+
     public String tag() { return tag; }
 
     public String name() { return stringField("Name", ""); }

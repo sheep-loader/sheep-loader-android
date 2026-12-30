@@ -1,4 +1,4 @@
-# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.5
+# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.6
 
 Sheep Mobile 由两部分组成：
 
@@ -57,6 +57,9 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 | `--ks <keystore>` / `--ks-pass <pw>` / `--key-alias <alias>` | 使用已有 keystore；不传则使用工具默认密钥 `~/.sheep/mobile/keystore.p12`（首次运行自动用 `keytool` 生成 RSA 2048 自签名密钥） |
 | `--mod-dir <path>` | 手机上的 mod 目录，默认 `/storage/emulated/0/sheep-mod`；非默认值会写入 APK 的 `assets/sheep-mobile-dir.txt` |
 | `--permission <android.permission.NAME>` | 可重复；把 Mod 可能声明的额外权限写入改包后的 `AndroidManifest.xml`（如 `--permission android.permission.CAMERA`）；`sheep-cli mobile patch` 同样支持并转发 |
+| `--hook <owner#method(descriptor)>` | 可重复；为任意可 Hook 方法生成通用 smali wrapper（`GenericSmaliPatcher`），运行时走 `MethodHooks` 分发 |
+| `--hook-file <json>` | 从 JSON 读取 Hook 目标：字符串数组、`{"hooks":[...]}` 或 `index-apk` 导出的索引（默认选择 `"hook": true` 的方法） |
+| `--hook-all-hookable` | 使用索引/文件中的全部 `"hookable": true` 方法生成 wrapper（不指定 `--hook`/`--hook-file` 时不会启用） |
 | `--dry-run` | 只做检查，不写输出 |
 
 输出 APK 会：
@@ -65,6 +68,25 @@ java -jar sheep-mobile-patcher.jar patch <游戏.apk> -o <输出.apk>
 - 加入运行时 DEX（`classes2.dex` 等）和标记 `META-INF/sheep-mobile.json`；
 - 在 `AndroidManifest.xml` 中加入 `MANAGE_EXTERNAL_STORAGE`、`READ_EXTERNAL_STORAGE(maxSdk=32)`、`WRITE_EXTERNAL_STORAGE(maxSdk=29)`、`INTERNET`、`ACCESS_NETWORK_STATE`、可选 `--permission` 权限，以及 `requestLegacyExternalStorage="true"`；
 - 使用 `apksig` 做 APK Signature Scheme v2 重签名（minSdk 26 / Android 8.0+ 不需要 v1；`apksigner verify` 已验证通过）。
+
+#### 通用方法 Hook、APK 索引与版本差异（0.9.6）
+
+```bash
+# 导出完整 class/method/field 与方法能力索引（schema 1）
+java -jar sheep-mobile-patcher.jar index-apk game.apk -o index.json
+# 比较两个 APK 索引（新增/移除/变更的方法与字段）
+java -jar sheep-mobile-patcher.jar diff-index old.json new.json
+# 改包时附加通用方法 Hook
+java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
+  --hook 'aoc.kingdoms.lukasz.jakowski.Game_Calendar#nextDays(I)V' \
+  --hook-file hooks.json
+```
+
+- ART 不能在运行时修改游戏类，因此新增方法 Hook 需要在改包阶段通过 `--hook` / `--hook-file` / 索引批量选项生成 wrapper；生成后的 wrapper 调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时统一由 `MethodHookBridge` → `MethodHooks` 分发，不需要改 Loader Java 代码，也不需要重写 patcher 模板。
+- `index-apk` 输出 `schema: 1`、`kind: "android-apk"`、包名/版本、PairIP/包信息、每个类的 `methods`（`name/desc/key/static/abstract/native/constructor/hookable/capabilities`）与 `fields`。`diff-index` 输出 added/removed/changed 方法/字段，用于游戏更新后快速发现签名漂移。
+- `--hook-file` 支持：`["owner#method(desc)"]`、`{"hooks":["owner#method(desc)"]}`，或直接传入 `index-apk` 的索引 JSON。索引模式下默认只选择带 `"hook": true` 的方法；配合 `--hook-all-hookable` 会选取所有 `"hookable": true` 的方法。
+- 运行时启动时自动读取手机 `sheep-mod/.sheep/method-index.json` 作为 `MethodHooks` 元数据（与方法索引相同格式）；缺失时仅按完整描述符选择器工作。`MobileHooks` 的 `Save_1` wrapper 现在在 `.catchall` 中触发 `onSaveFailed` 后重新抛出原异常，对应 `SaveDataEvent.SAVE_FAILURE`。
+- `MapView`、`UiInput`、`GameObject`、`SaveData`、`ScenarioEditor`、`Ufms` 均随共享 `sheep-api` 基线进入手机运行时；其中 `MapCamera` 仅新游戏构建提供，旧 APK 上 `MapView` 安全返回 `NaN/null/默认值`。
 
 **安装前必须卸载旧版**（签名密钥不同；官方版或其它 testkey 改版都不能直接覆盖）。卸载会清空应用内部存档，请先在游戏内备份/导出需要的存档。
 
@@ -106,7 +128,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机运行时内置 `sheep-api` 0.9.5 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
+- 手机运行时内置 `sheep-api` 0.9.6 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
 - 单个代码 mod 初始化失败只记录错误并跳过，不影响其它 mod 与游戏本体。
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
@@ -116,7 +138,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay 热重载、`LoaderContext.readResource()` 每 mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认 CJK 字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。
+0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认 CJK 字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。
 
 ### 1.6 图形管理器
 
@@ -160,6 +182,9 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 | 原生 UI 桥接 / Mod Manager 面板 | ✅ | ✅ | 共享 API；手机端原生 View/菜单映射已纳入长时间实机验证 |
 | 可取消事件 `.cancel()` | ✅ | ⚠️ | 手机端 `MobileHooks` 目前未完整接入可取消包装 |
 | 核心 Hook 覆盖 | ✅ 67 条 / 22 类 | ⚠️ 固定 33 个 DEX 包装点 | 新增 Hook 需重新打 APK / 更新运行时 DEX |
+| 通用方法 Hook（`MethodHooks`） | ✅ 启动时 ASM wrapper | ✅ 改包时 `--hook` / `--hook-file` / 索引生成 smali wrapper | 两端共享 `MethodHooks` 运行时与 `MethodHookBridge` 分发 |
+| 原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留 | ✅ | ✅ | 共享 `sheep-api` 源码；`MapView` 在旧 APK 缺少 `MapCamera` 时安全降级 |
+| APK 索引与版本差异（`index-apk` / `diff-index`） | — | ✅ | 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移 |
 | overlay 数据热重载 `reloadData()` | ✅ | ✅ | 手机端可用；DEX 类不支持热重载 |
 | 脚本热重载 `reloadScripts()` | ✅ | ❌ | 依赖 Nashorn |
 | 规则热重载 `reloadRules()` | ✅ | ✅ | 共享 `RuleEngine` |

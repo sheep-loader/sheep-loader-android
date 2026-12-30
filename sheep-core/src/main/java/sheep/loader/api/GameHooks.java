@@ -18,6 +18,7 @@ public final class GameHooks {
     public static final String YEAR_CHANGED = "year.changed";
     public static final String SAVE_BEFORE = "save.before";
     public static final String SAVE_AFTER = "save.after";
+    public static final String SAVE_FAILED = "save.failed";
     public static final String LOAD_BEFORE = "load.before";
     public static final String LOAD_AFTER = "load.after";
     public static final String MENU_VIEW_CHANGED = "menu.view.changed";

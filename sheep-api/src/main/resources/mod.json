@@ -2,10 +2,10 @@
   "schemaVersion": 3,
   "id": "sheep.api",
   "name": "Sheep API",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "environment": "pc",
   "depends": {
-    "sheeploader": ">=0.9.5, <2.0.0"
+    "sheeploader": ">=0.9.6, <2.0.0"
   },
   "entrypoints": {
     "main": [

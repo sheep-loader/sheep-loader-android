@@ -1,4 +1,4 @@
-# 使用与安装指南（0.9.5）
+# 使用与安装指南（0.9.6）
 
 本文覆盖发布包结构、PC 共享基线安装与启动、命令行工具、Android 快速命令、安全模式、更新检查以及 Mod 开发/分发命令。安卓端完整步骤与真机说明见 [MOBILE.md](MOBILE.md)；日常快速上手请看根目录 [README.md](../README.md)；开发与构建请看 [BUILDING.md](BUILDING.md)。
 
@@ -23,7 +23,7 @@
 ## 1. 发布包结构
 
 ```text
-sheep-loader-0.9.5/
+sheep-loader-0.9.6/
 ├─ install.bat / uninstall.bat      # Windows 安装/卸载（PC）
 ├─ install.sh  / uninstall.sh       # Linux（Wine 运行 Windows 版游戏）
 ├─ sheep-installer.jar              # PC 图形管理器（双击）+ install/status/doctor/launch/check-update/gui/mobile 等命令
@@ -125,7 +125,7 @@ java -jar sheep-cli.jar check-update --game-dir <游戏目录> [--force]    # �
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # 为未知/新版游戏自动生成适配器
 ```
 
-更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.9.5","versionCode":905,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 905`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
+更新检查默认不联网；配置更新源后启用（`-Dsheep.updateUrl=...`、环境变量 `SHEEP_UPDATE_URL` 或 `sheep-mod/.sheep/update-source.txt`），源返回 `{"version":"0.9.6","versionCode":906,"url":"...","notes":"..."}`，结果缓存 3 天。`versionCode` 是独立的单调递增数值代号（当前 `Adapter.VERSION_CODE = 906`，写入 `state.json`，`status`/`version` 可见）；有该字段时直接按数值大小判断更新，没有时回退 SemVer 逐段数字比较（`0.9.114514 < 0.10.1`）。
 
 ### Linux（Wine 运行 Windows 版游戏）
 
@@ -182,7 +182,7 @@ sheep-mod/
 ```text
 Registered Mixin config sheep-api.mixins.json from sheep.api
 Mixin subsystem ready
-Mod initializer finished: sheep.api 0.9.5 (sheep.api.SheepApiMod)
+Mod initializer finished: sheep.api 0.9.6 (sheep.api.SheepApiMod)
 Game ready (mods active=1, mixin configs=1)
 FrameEvent: frames=1
 ```

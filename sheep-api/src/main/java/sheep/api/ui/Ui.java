@@ -50,6 +50,11 @@ public interface Ui {
     /** Mod settings pages reachable from the main-menu toolbar. */
     ModSettings settings();
 
+    /** Raw, priority-ordered input interceptors that run before the UI stage and game input. */
+    default UiInput input() {
+        return UiInput.INSTANCE;
+    }
+
     /** Opens the built-in in-game mod manager overlay (also bound to F10 by default). */
     void openModManager();
 

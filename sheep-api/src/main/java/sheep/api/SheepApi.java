@@ -15,6 +15,7 @@ import sheep.api.game.GameState;
 import sheep.api.resource.ResourceManager;
 import sheep.api.ui.Ui;
 import sheep.api.hook.Hooks;
+import sheep.api.hook.MethodHooks;
 import sheep.api.ui.impl.UiRuntime;
 import sheep.loader.api.LoaderContext;
 import sheep.loader.api.ModInfo;
@@ -29,7 +30,7 @@ import java.util.List;
  * mod initializer has run (before the game window starts).
  */
 public final class SheepApi {
-    public static final String API_VERSION = "0.9.5";
+    public static final String API_VERSION = "0.9.6";
     private static volatile SheepApiRuntime runtime;
 
     private SheepApi() {
@@ -191,6 +192,21 @@ public final class SheepApi {
         return UiRuntime.ui();
     }
 
+    /** Map camera, coordinates, zoom and map draw hooks. */
+    public static sheep.api.game.MapView mapView() {
+        return sheep.api.game.MapView.INSTANCE;
+    }
+
+    /** Scenario/editor integration: active editing object, custom pages/entries and sidecar data. */
+    public static sheep.api.editor.ScenarioEditor editor() {
+        return sheep.api.editor.ScenarioEditor.INSTANCE;
+    }
+
+    /** Reserved Unified Fabric Multiplayer Session (UFMS) surface. */
+    public static sheep.api.ufms.Ufms ufms() {
+        return sheep.api.ufms.Ufms.INSTANCE;
+    }
+
     /** Programmatic gameplay actions (main thread only). */
     public static Actions actions() {
         return Actions.INSTANCE;
@@ -199,6 +215,21 @@ public final class SheepApi {
     /** Loader hook subscriptions (same hooks that drive the typed events, plus onAny). */
     public static Hooks hooks() {
         return Hooks.INSTANCE;
+    }
+
+    /** Generic method-level hook registry (before/after args, return and skip-original). */
+    public static MethodHooks methodHooks() {
+        return MethodHooks.INSTANCE;
+    }
+
+    /** Invalidates the per-frame world snapshot cache after bulk object/state changes. */
+    public static void refreshWorld() {
+        sheep.api.game.WorldCache.invalidate();
+    }
+
+    /** Per-mod sidecar save data isolated by mod id and current save slot. */
+    public static sheep.api.save.SaveData saveData(String modId) {
+        return sheep.api.save.SaveData.forMod(modId);
     }
 
     /** Generic static content/definition tables access. */

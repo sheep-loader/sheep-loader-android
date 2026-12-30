@@ -5,7 +5,7 @@
   "displayName": "Age of History 3 (Windows x86, 2024-10-21 build)",
   "exeSha256": "df18d075d69daa917696dbc1c39152310cd87a961786251dd64d656149af6153",
   "exeSize": 31075239,
-  "loaderApi": "0.9.5",
+  "loaderApi": "0.9.6",
   "classHashes": {
     "aoc/kingdoms/lukasz/jakowski/AA_Game": "1b495b894877cb368357382a73f798a10a556efd399535599b095e99024bd4d0",
     "aoc/kingdoms/lukasz/jakowski/FileManager": "a22f420f69ce64f5cfeadc386cae859ecf2261fa95e7a8fdb6456e7c89d9fc77",

@@ -86,6 +86,7 @@ public final class Hooks {
     public static final String YEAR_CHANGED = GameHooks.YEAR_CHANGED;
     public static final String SAVE_BEFORE = GameHooks.SAVE_BEFORE;
     public static final String SAVE_AFTER = GameHooks.SAVE_AFTER;
+    public static final String SAVE_FAILED = GameHooks.SAVE_FAILED;
     public static final String LOAD_BEFORE = GameHooks.LOAD_BEFORE;
     public static final String LOAD_AFTER = GameHooks.LOAD_AFTER;
     public static final String MENU_VIEW_CHANGED = GameHooks.MENU_VIEW_CHANGED;

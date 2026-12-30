@@ -279,11 +279,18 @@ final class SmaliPatcher {
                 break;
             }
             case SAVE: {
-                b.append("    .locals 0\n");
+                b.append("    .locals 1\n");
                 callStatic(b, "onSaveBefore", "()V", regs());
+                b.append("    :save_try_start\n");
                 callOriginal(b, isStatic, spec, params);
                 callStatic(b, "onSaveAfter", "()V", regs());
+                b.append("    :save_try_end\n");
+                b.append("    .catchall {:save_try_start .. :save_try_end} :save_catch\n");
                 b.append("    return-void\n");
+                b.append("    :save_catch\n");
+                b.append("    move-exception v0\n");
+                callStatic(b, "onSaveFailed", "(Ljava/lang/Throwable;)V", regs("v0"));
+                b.append("    throw v0\n");
                 break;
             }
             case LOAD_ACTION: {

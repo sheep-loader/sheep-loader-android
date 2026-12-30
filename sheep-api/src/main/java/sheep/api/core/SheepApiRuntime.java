@@ -39,6 +39,7 @@ public final class SheepApiRuntime {
     public static synchronized void resetForTests() {
         INSTANCE = null;
         SheepApi.setRuntime(null);
+        GameHooks.clear();
     }
 
     public static synchronized void init(LoaderContext context) {
@@ -49,6 +50,30 @@ public final class SheepApiRuntime {
         INSTANCE = rt;
         SheepApi.setRuntime(rt);
         WorldCache.invalidate();
+        try {
+            sheep.api.hook.MethodHooks.bootstrap(context.logger());
+            if (context.loader() != null && context.loader().sheepHome() != null) {
+                int indexed = sheep.api.hook.MethodHooks.loadIndexFile(
+                        context.loader().sheepHome().resolve(".sheep").resolve("method-index.json"));
+                if (indexed > 0) {
+                    context.logger().info("Loaded method index metadata (" + indexed + " methods)");
+                }
+            }
+        } catch (Throwable t) {
+            context.logger().error("Method hook runtime failed to initialize", t);
+        }
+        try {
+            sheep.api.save.SaveDataStore.configure(context.loader() != null && context.loader().sheepHome() != null
+                    ? context.loader().sheepHome().resolve(".sheep").resolve("save-data") : null);
+        } catch (Throwable t) {
+            context.logger().error("Save data store failed to initialize", t);
+        }
+        try {
+            sheep.api.editor.EditorDataStore.configure(context.loader() != null && context.loader().sheepHome() != null
+                    ? context.loader().sheepHome().resolve(".sheep").resolve("editor-data") : null);
+        } catch (Throwable t) {
+            context.logger().error("Editor data store failed to initialize", t);
+        }
         context.logger().info("Sheep API " + context.mod().version() + " initializing");
         rt.registerLoaderHooks();
         try {
@@ -103,6 +128,7 @@ public final class SheepApiRuntime {
                 SheepApiRuntime rt = INSTANCE;
                 if (rt != null) {
                     WorldCache.invalidate();
+                    sheep.api.save.SaveDataStore.onLoadComplete(stringArg(args, 2, ""));
                     rt.events.fire(new SaveLoadedEvent(stringArg(args, 0, ""), intArg(args, 1, -1), stringArg(args, 2, "")));
                 }
             }
@@ -124,13 +150,35 @@ public final class SheepApiRuntime {
         GameHooks.on(GameHooks.SAVE_BEFORE, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new SaveGameEvent(true));
+                if (rt != null) {
+                    sheep.api.save.SaveDataStore.onSaveBefore(stringArg(args, 0, ""));
+                    rt.events.fire(new SaveGameEvent(true));
+                }
             }
         });
         GameHooks.on(GameHooks.SAVE_AFTER, new GameHooks.Listener() {
             @Override public void onHook(String hook, Object[] args) {
                 SheepApiRuntime rt = INSTANCE;
-                if (rt != null) rt.events.fire(new SaveGameEvent(false));
+                if (rt != null) {
+                    sheep.api.save.SaveDataStore.onSaveAfter(stringArg(args, 0, ""));
+                    rt.events.fire(new SaveGameEvent(false));
+                }
+            }
+        });
+        GameHooks.on(GameHooks.SAVE_FAILED, new GameHooks.Listener() {
+            @Override public void onHook(String hook, Object[] args) {
+                SheepApiRuntime rt = INSTANCE;
+                if (rt != null) {
+                    Throwable error = args != null && args.length > 0 && args[0] instanceof Throwable
+                            ? (Throwable) args[0] : null;
+                    if (args != null && args.length > 1 && args[1] instanceof String) {
+                        String key = (String) args[1];
+                        if (!key.trim().isEmpty()) {
+                            sheep.api.save.SaveDataStore.setCurrentSlot(key);
+                        }
+                    }
+                    sheep.api.save.SaveDataStore.onSaveFailed(error);
+                }
             }
         });
         GameHooks.on(GameHooks.LOAD_BEFORE, new GameHooks.Listener() {

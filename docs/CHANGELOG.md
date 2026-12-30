@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.9.6 — 通用方法 Hook、对象/存档扩展、UI/地图/编辑器与 UFMS 预留
+- **通用方法级 Hook（PC + Android）**：新增 `sheep.api.hook.MethodHooks` / `MethodHook` / `MethodHookContext` / `MethodInfo` / `HookOperation` / `HookRegistration`，支持 `before/after`、改参数、改返回值、跳过原方法、`self` 引用、异常隔离、优先级排序、稳定 ID 别名、方法索引 JSON 加载与能力查询；`SheepApi.methodHooks()` 为公开入口，`SheepApiRuntime` 启动时自动读取 `sheep-mod/.sheep/method-index.json`。
+  - PC 新增 `GenericMethodHookTransformer` 接入 `SheepTransformer`，按描述符为任意已注册方法生成 ASM wrapper；Android 同步共享 PC `sheep-loader` 模块。
+  - Android 新增 `GenericHookSpec` / `GenericSmaliPatcher`，改包阶段支持 `--hook owner#method(descriptor)`、`--hook-file <json>`、`--hook-all-hookable`；wrapper 调用 `MobileHooks.isMethodHooked/beforeMethod/afterMethod`，运行时统一走 `MethodHookBridge` → `MethodHooks`，新增方法 Hook 不需要改 Loader Java 代码。
+  - `Save_1` 抛异常时原来的异常仍继续抛出，同时通过 `GameHooks.SAVE_FAILED` 触发 `SaveDataEvent.SAVE_FAILURE`。
+- **原生对象访问与主线程任务**：新增 `GameObject`、`GameObjects` 与 `GameTasks`；`SheepApi.refreshWorld()` 刷新按帧世界缓存。
+- **存档扩展**：新增 `SaveData`、`SaveDataStore`、`SaveDataEvent`，按存档槽 + modId 隔离为 `sheep-mod/.sheep/save-data/<slot>/<modId>.json` 旁车文件，原子写入，mod 禁用后保留；`SheepApi.saveData(modId)` 为公开入口。
+- **UI 接管 / 输入 / 地图相机**：新增 `UiInput` 与 `Ui.input()` 输入拦截器链；新增 `MapView` / `SheepApi.mapView()` 地图坐标、缩放、相机与绘制 Hook；旧 2024 构建缺少 `MapCamera` 时安全降级。
+- **剧本编辑器接口**：新增 `ScenarioEditor` / `EditorData` / `EditorDataStore`；读取当前编辑 Details/tag/campaign，支持自定义页面/入口挂载与按 mod + 剧本隔离的旁车数据保存/读取/复制/导出/导入。
+- **UFMS 预留接口**：新增 `Ufms` 指令注册/拦截/分发、参与者身份/顺序、时间控制、快照采集/恢复占位与 `UfmsProvider` 扩展点。
+- **自动化版本索引/差异工具（Android）**：新增 `ApkIndexer`（`index-apk`）与 `IndexDiff`（`diff-index`），补充 `MobilePatcherMain`/`PatchOptions` 通用 Hook 选项。
+- **文档与测试**：同步 API/API_COOKBOOK/MOBILE/PLATFORMS/TESTING 等文档与生成站点；新增方法 Hook、通用 smali、APK 索引、对象访问、存档、输入、编辑器与 UFMS 测试；`GameContractTest` 增加地图/编辑器签名校验。
+- **版本同步**：版本号同步到 **0.9.6**（`pom.xml`、`Adapter.VERSION_CODE = 906`、加载器/API/安装器常量、适配器 `loaderApi`、示例、打包脚本与函数表站点）；不移动既有 `v0.9.5` tag/Release，已冻结 Java API 只做加法。
+
 ## 0.9.5 — Fabric 风格 schemaVersion 3 与 Gauntlet 修复
 - **Mod 格式升级（硬切 `schemaVersion: 3`）**：共享 `sheep-core`/`sheep-api`/加载器与 Android 运行时同步到 Fabric 风格顶层字段（`schemaVersion`、`id`、`version`、`name`、`description`、`authors`、`contributors`、`contact`、`license`、`icon`、`environment`、`entrypoints`、`mixins`、`depends`、`recommends`、`suggests`、`breaks`、`conflicts`、`provides`、`jars`、`custom`）；旧 `schema: 2` 清单返回明确迁移错误；sheep 专属字段统一放在 `custom.sheep`（`loadAfter`/`priority`/`rules`/`scripts`/`scriptSandbox`/`embeddedCode`/`encryptedArchive`/`rainfall`）。
 - **平台与依赖模型**：删除 `game` 构建版本筛选，改用 `environment: "*" | "pc" | "android"`；`entrypoints` 按 `main` + `android` 执行多个入口类；`depends` 支持字符串/数组 OR、空格/逗号 AND、`||` OR；`recommends`/`suggests` 可选、`breaks`/`conflicts` 命中禁用声明方、`provides` 别名；虚拟 `sheeploader` 与 Android 内置 `sheep.api` 自动满足依赖；非法 SemVer 范围只禁用对应 Mod。Android 解析器继续拒绝生效的 Mixin 配置（仅 `environment: "pc"` 的 Mixin 不生效也不拒绝），拒绝嵌套 JAR（提示先用 `pack-mod` 合并），代码 Mod 必须是含 `classes*.dex` 的 DEX jar。

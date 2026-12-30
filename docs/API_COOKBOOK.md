@@ -1,4 +1,4 @@
-# Sheep API Cookbook（0.9.5）
+# Sheep API Cookbook（0.9.6）
 
 以下片段均假定 mod 在 `mod.json` 中依赖 `"sheep.api": ">=0.9.0, <2.0.0"`，并在 `ModInitializer.onLoad(LoaderContext ctx)` 中注册。
 
@@ -338,3 +338,95 @@ SheepApi.reloadRules();    // 只重新加载声明式规则
 ## 16. 直接使用 Mixin（可选）
 
 需要修改 API 未覆盖的字节码时，仍可在同一 mod 中提供 Mixin 配置；`sheep-api` 的事件系统与 Mixin 可共存。参见 `docs/API.md` 1.2。
+
+## 17. 通用方法 Hook、对象访问与存档旁车（0.9.6）
+
+```java
+// 方法级 Hook：改参数/返回值/跳过原方法（PC 启动时生成 wrapper；Android 需改包时 --hook）
+HookRegistration hook = SheepApi.methodHooks().on(
+        "aoc.kingdoms.lukasz.jakowski.Game_Calendar#nextDays(I)V",
+        ctx -> {
+            if (ctx.isBefore()) ctx.setArg(0, ((Number) ctx.arg(0)).intValue() + 1);
+            if (ctx.isAfter()) SheepApi.log().info("days advanced");
+        });
+hook.close();
+
+// 任意原生对象读写/调用
+GameObject target = GameObjects.of(SheepApi.playerCivilization().unwrap());
+float gold = ((Number) target.getSafe("fGold", 0f)).floatValue();
+target.trySet("fGold", gold + 100f);
+SheepApi.refreshWorld(); // 批量改动后刷新按帧世界快照
+
+// 按存档槽 + mod 隔离的旁车数据
+SaveData save = SheepApi.saveData(ctx.mod().id());
+save.set("pending_event", save.getInt("pending_event", 0) + 1).flush();
+SheepApi.events().on(SaveDataEvent.class, e -> {
+    if (e.isSaveFailure()) SheepApi.log().warn("save failed: " + e.errorMessage());
+});
+```
+
+Android 改包阶段附加通用方法 Hook：
+
+```bash
+java -jar sheep-mobile-patcher.jar index-apk game.apk -o index.json
+java -jar sheep-mobile-patcher.jar diff-index old.json new.json
+java -jar sheep-mobile-patcher.jar patch game.apk -o patched.apk \
+  --hook 'aoc.kingdoms.lukasz.jakowski.Game_Calendar#nextDays(I)V' \
+  --hook-file hooks.json
+```
+
+## 18. UI 输入拦截、地图相机与绘制 Hook（0.9.6）
+
+```java
+UiInput.Registration input = SheepApi.ui().input().register(50, new UiInput.InputInterceptor() {
+    @Override public boolean keyDown(int keyCode) {
+        return keyCode == Input.Keys.F8; // 消费后不再传递
+    }
+    @Override public boolean scrolled(float dx, float dy) {
+        SheepApi.mapView().scrollZoom(dy > 0 ? 1 : -1);
+        return true;
+    }
+});
+
+MapView map = SheepApi.mapView();
+map.centerOnProvince(12);
+float sx = map.provinceCenterToScreenX(12, 1f);
+float sy = map.provinceCenterToScreenY(12, 1f);
+HookRegistration mapDraw = map.onDrawAfter(() -> { /* 自定义地图叠加绘制 */ });
+```
+
+- `UiInput` 在自定义 UI Stage 和游戏输入之前运行；优先级高先执行，返回 `true` 消费事件。
+- `MapView` 在缺少 `MapCamera` 的旧构建上安全返回 `NaN`/`null`/默认值；`cameraMatrix()` 可供后续 3D 渲染接入。
+
+## 19. 剧本编辑器页面、入口与旁车导出（0.9.6）
+
+```java
+ScenarioEditor editor = SheepApi.editor();
+if (editor.isEditingScenario()) {
+    ScenarioInfo info = editor.scenario();
+    GameObject raw = editor.details(); // 可 get/set/call 任意 Details 字段
+    SheepApi.log().info("editing " + editor.scenarioTag() + " campaign=" + editor.isCampaign());
+}
+
+ScenarioEditor.PageRegistration page = editor.addPage(ctx.mod().id(), "tools", "Editor Tools", overlay);
+ScenarioEditor.EntryRegistration entry = editor.addEntry(ctx.mod().id(), "tools",
+        ScreenIds.SCENARIO_SETTINGS, "Editor Tools", 20, 20, 180, 36);
+// editor.addEntryToEditorScreens(...): 挂到全部 editor_/scenario_ 画面
+
+EditorData data = editor.data(ctx.mod().id());
+data.set("selection", 12).save();
+data.copyTo("other_scenario");
+data.exportTo(SheepApi.sheepHome().resolve("editor-backup.json"));
+```
+
+## 20. UFMS 预留接口示例（0.9.6）
+
+```java
+Ufms ufms = SheepApi.ufms();
+UfmsCommands.Registration ping = ufms.commands().register("my.ping", "reply pong",
+        ctx -> { ctx.reply("pong " + ctx.actor().name()); return null; });
+UfmsCommands.CommandResult r = ufms.commands().dispatch("/my.ping");
+UfmsResult pause = ufms.time().pause();
+UfmsSnapshots.Snapshot snap = ufms.snapshots().capture("manual");
+// 未来联机协议实现 UfmsProvider 后：ufms.setProvider(provider); 快照恢复才会生效
+```

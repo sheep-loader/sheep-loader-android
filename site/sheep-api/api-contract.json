@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Sheep API Function Reference",
-    "version": "0.9.5",
+    "version": "0.9.6",
     "platforms": [
       "PC",
       "Android"
@@ -18,7 +18,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.5"
+      "loaderApi": "0.9.6"
     },
     {
       "adapterId": "aoh3-win32-20261219",
@@ -29,7 +29,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.5"
+      "loaderApi": "0.9.6"
     },
     {
       "adapterId": "aoh3-win32-20241021",
@@ -40,7 +40,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.5"
+      "loaderApi": "0.9.6"
     }
   ],
   "featureMatrix": [
@@ -121,6 +121,24 @@
       "pc": "ok",
       "android": "partial",
       "note": "PC 67 条 / 22 个目标类；Android 固定 33 个 DEX 包装点"
+    },
+    {
+      "feature": "通用方法 Hook（MethodHooks）",
+      "pc": "ok",
+      "android": "ok",
+      "note": "PC 启动时 ASM wrapper；Android 改包时 --hook/--hook-file/索引生成 smali wrapper；共享运行时与 MethodHookBridge"
+    },
+    {
+      "feature": "原生对象访问 / 存档旁车 / UI 输入拦截 / 地图相机 / 编辑器 / UFMS 预留",
+      "pc": "ok",
+      "android": "ok",
+      "note": "共享 sheep-api 源码；MapView 在旧 2024 构建缺少 MapCamera 时安全降级"
+    },
+    {
+      "feature": "APK 索引与版本差异（index-apk / diff-index）",
+      "pc": "no",
+      "android": "ok",
+      "note": "Android patcher 导出 class/method/field 与 Hook 能力，检测游戏更新签名漂移"
     },
     {
       "feature": "overlay 数据热重载 reloadData()",
@@ -403,6 +421,48 @@
       "desc": "原始核心 Hook 订阅（on / onCancellable / onAny）",
       "platform": "both",
       "category": "Hook"
+    },
+    {
+      "sig": "methodHooks()",
+      "returns": "MethodHooks",
+      "desc": "通用方法级 Hook：描述符/稳定 ID、before/after、改参/返回值/跳过原方法、索引与能力查询",
+      "platform": "both",
+      "category": "Hook"
+    },
+    {
+      "sig": "saveData(String modId)",
+      "returns": "SaveData",
+      "desc": "按存档槽 + mod 隔离的旁车 JSON 数据与存读档事件",
+      "platform": "both",
+      "category": "存档"
+    },
+    {
+      "sig": "refreshWorld()",
+      "returns": "void",
+      "desc": "使按帧世界缓存失效（批量对象修改后调用）",
+      "platform": "both",
+      "category": "世界"
+    },
+    {
+      "sig": "mapView()",
+      "returns": "MapView",
+      "desc": "地图坐标/相机/缩放/可见范围与地图绘制 Hook",
+      "platform": "both",
+      "category": "UI"
+    },
+    {
+      "sig": "editor()",
+      "returns": "ScenarioEditor",
+      "desc": "当前剧本编辑对象读取、自定义页面/入口挂载与编辑器旁车数据",
+      "platform": "both",
+      "category": "编辑器"
+    },
+    {
+      "sig": "ufms()",
+      "returns": "Ufms",
+      "desc": "UFMS 预留：指令、身份/顺序、时间控制、快照占位与 Provider",
+      "platform": "both",
+      "category": "UFMS"
     },
     {
       "sig": "content()",
@@ -768,6 +828,83 @@
       "sig": "ok() / isSuccess() / action() / reason() / error() / toString()",
       "returns": "混合",
       "desc": "动作执行结果与失败原因",
+      "platform": "both"
+    },
+    {
+      "category": "MethodHooks",
+      "sig": "on/before/after/onIfAvailable(selector, hook) / registerMethod / registerAlias / loadIndexJson/File / query/methods/diagnostics",
+      "returns": "HookRegistration / MethodInfo",
+      "desc": "通用方法 Hook 注册、索引、能力查询与诊断",
+      "platform": "both"
+    },
+    {
+      "category": "MethodHookContext",
+      "sig": "arg(i)/setArg(i,v) / args() / self() / returnValue()/setReturnValue(v) / skipOriginal()/skipWith(v)",
+      "returns": "混合",
+      "desc": "Hook 调用上下文（按描述符自动类型转换）",
+      "platform": "both"
+    },
+    {
+      "category": "GameObject / GameObjects",
+      "sig": "of / raw / get/getSafe/set/trySet / call/callSafe / query/find / civilizations/provinces/armies",
+      "returns": "GameObject / List",
+      "desc": "任意原生游戏对象读写、遍历与查询",
+      "platform": "both"
+    },
+    {
+      "category": "GameTasks",
+      "sig": "runOnMainThread / submit / callOnMainThread / runLaterSeconds / repeatSeconds",
+      "returns": "Future / Cancellable",
+      "desc": "主线程任务与延迟/重复执行",
+      "platform": "both"
+    },
+    {
+      "category": "SaveData / SaveDataStore",
+      "sig": "get/set/remove/snapshot / flush/tryFlush / reload / deleteCurrentSlot / onSaveFailed",
+      "returns": "SaveData / void",
+      "desc": "按存档槽 + mod 隔离的旁车数据与生命周期",
+      "platform": "both"
+    },
+    {
+      "category": "SaveDataEvent",
+      "sig": "stage() / modId() / slotKey() / error() / isSaveFailure()",
+      "returns": "混合",
+      "desc": "BEFORE_SAVE/SAVE_SUCCESS/SAVE_FAILURE/LOAD_COMPLETE",
+      "platform": "both"
+    },
+    {
+      "category": "UiInput",
+      "sig": "register(priority, interceptor) / clear()",
+      "returns": "Registration",
+      "desc": "Stage 与原版输入之前的原始输入拦截",
+      "platform": "both"
+    },
+    {
+      "category": "MapView",
+      "sig": "screenToView/mapToScreen/provinceCenterToScreen / cameraAngle/Matrix / zoom/setZoom / visibleViewBounds / onDrawBefore/After",
+      "returns": "float/boolean/HookRegistration",
+      "desc": "地图坐标、相机、缩放与绘制 Hook",
+      "platform": "both"
+    },
+    {
+      "category": "ScenarioEditor / EditorData",
+      "sig": "isEditingScenario/scenario/details/scenarioTag / addPage/openPage/addEntry / data / save/copyTo/exportTo/importFrom",
+      "returns": "混合",
+      "desc": "剧本编辑器读取、自定义页面/入口与旁车数据",
+      "platform": "both"
+    },
+    {
+      "category": "Ufms",
+      "sig": "commands() / identity() / time() / snapshots() / setProvider(provider)",
+      "returns": "UfmsCommands / UfmsIdentity / UfmsTime / UfmsSnapshots",
+      "desc": "UFMS 预留：指令、身份/顺序、时间与快照接口",
+      "platform": "both"
+    },
+    {
+      "category": "UfmsProvider",
+      "sig": "participants / pause/resume/setSpeed/advanceDays/advanceTurns / supportsSnapshotRestore/restoreSnapshot",
+      "returns": "混合",
+      "desc": "未来 UFMS 传输/会话层接入点",
       "platform": "both"
     }
   ],

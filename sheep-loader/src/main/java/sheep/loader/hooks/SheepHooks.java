@@ -186,11 +186,15 @@ public final class SheepHooks {
     }
 
     public static void onSaveBefore() {
-        GameHooks.fire(GameHooks.SAVE_BEFORE);
+        GameHooks.fire(GameHooks.SAVE_BEFORE, currentSaveKey());
     }
 
     public static void onSaveAfter() {
-        GameHooks.fire(GameHooks.SAVE_AFTER);
+        GameHooks.fire(GameHooks.SAVE_AFTER, currentSaveKey());
+    }
+
+    public static void onSaveFailed(Throwable error) {
+        GameHooks.fire(GameHooks.SAVE_FAILED, error, currentSaveKey());
     }
 
     private static volatile boolean saveLoadInit = false;

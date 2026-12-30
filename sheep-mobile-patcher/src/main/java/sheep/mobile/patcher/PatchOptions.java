@@ -13,6 +13,12 @@ public final class PatchOptions {
     public String modDir = "/storage/emulated/0/sheep-mod";
     /** Extra Android permissions to declare in the patched APK manifest (e.g. android.permission.CAMERA). */
     public final List<String> extraPermissions = new ArrayList<String>();
+    /** Additional generic method hook selectors (owner#method(descriptor)), repeatable via --hook. */
+    public final List<String> genericHookSelectors = new ArrayList<String>();
+    /** Optional JSON hook file (selector list or index with hook flags). */
+    public File hookFile;
+    /** When using an index hook file, select every method marked hookable. */
+    public boolean hookAllHookable;
     public boolean dryRun;
     public boolean quiet;
 }

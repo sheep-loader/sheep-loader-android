@@ -3,6 +3,7 @@ package sheep.mobile;
 import com.badlogic.gdx.files.FileHandle;
 import sheep.api.core.SheepApiRuntime;
 import sheep.loader.api.GameHooks;
+import sheep.loader.hook.MethodHookBridge;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -29,6 +30,35 @@ public final class MobileHooks {
     /** Current Android Activity (set by the AndroidLauncher.onCreate wrapper). */
     public static Object activity() {
         return activity;
+    }
+
+    // ------------------------------------------------------------------
+    // Generic method hook bridge (called by generated DEX wrappers)
+    // ------------------------------------------------------------------
+
+    public static boolean isMethodHooked(String methodKey) {
+        try {
+            return MethodHookBridge.isHooked(methodKey);
+        } catch (Throwable ignored) {
+            return false;
+        }
+    }
+
+    public static MethodHookBridge.Decision beforeMethod(String methodKey, Object self, Object[] args) {
+        try {
+            return MethodHookBridge.before(methodKey, self, args);
+        } catch (Throwable ignored) {
+            return null;
+        }
+    }
+
+    public static Object afterMethod(String methodKey, Object self, Object[] args,
+                                     Object returnValue, boolean hasReturnValue) {
+        try {
+            return MethodHookBridge.after(methodKey, self, args, returnValue, hasReturnValue);
+        } catch (Throwable ignored) {
+            return returnValue;
+        }
     }
 
     static MobilePlatform platform() {
@@ -184,14 +214,21 @@ public final class MobileHooks {
 
     public static void onSaveBefore() {
         try {
-            GameHooks.fire(GameHooks.SAVE_BEFORE);
+            GameHooks.fire(GameHooks.SAVE_BEFORE, currentSaveKey());
         } catch (Throwable ignored) {
         }
     }
 
     public static void onSaveAfter() {
         try {
-            GameHooks.fire(GameHooks.SAVE_AFTER);
+            GameHooks.fire(GameHooks.SAVE_AFTER, currentSaveKey());
+        } catch (Throwable ignored) {
+        }
+    }
+
+    public static void onSaveFailed(Throwable error) {
+        try {
+            GameHooks.fire(GameHooks.SAVE_FAILED, error, currentSaveKey());
         } catch (Throwable ignored) {
         }
     }

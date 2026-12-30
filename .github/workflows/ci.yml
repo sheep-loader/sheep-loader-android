@@ -78,7 +78,7 @@ jobs:
           done
           ./mvnw -q -B dependency:get -Dartifact=com.badlogicgames.gdx:gdx:1.12.1
           bash scripts/package.sh
-          ls -l release/sheep-loader-android-0.9.5.zip release/sheep-loader-android-0.9.5-src.zip
+          ls -l release/sheep-loader-android-0.9.6.zip release/sheep-loader-android-0.9.6-src.zip
 
       - name: Upload release archive artifacts
         uses: actions/upload-artifact@v5

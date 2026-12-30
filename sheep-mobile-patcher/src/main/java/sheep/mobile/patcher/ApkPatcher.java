@@ -251,6 +251,16 @@ public final class ApkPatcher {
             if (!sr.missingRequired.isEmpty()) {
                 throw new PatchException("required hook targets are missing: " + sr.missingRequired);
             }
+            List<GenericHookSpec> genericSpecs = GenericHookSpec.collect(opts);
+            GenericSmaliPatcher.Result gr = new GenericSmaliPatcher(genericSpecs).patch(smaliRoots);
+            report.notes.addAll(gr.notes);
+            if (!gr.missingRequired.isEmpty()) {
+                throw new PatchException("requested generic hook targets are missing: " + gr.missingRequired);
+            }
+            for (GenericHookSpec g : gr.applied) {
+                report.notes.add("generic hook wrapped: " + g.signature());
+            }
+            sr.changedRoots.addAll(gr.changedRoots);
 
             stage("wrapper", tStage, start); tStage = System.currentTimeMillis();
             // 3. reassemble modified dex files

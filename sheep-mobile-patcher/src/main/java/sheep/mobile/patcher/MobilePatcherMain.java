@@ -2,6 +2,8 @@ package sheep.mobile.patcher;
 
 import java.io.File;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 
 /** CLI entry point of the mobile patcher tool. */
 public final class MobilePatcherMain {
@@ -47,6 +49,45 @@ public final class MobilePatcherMain {
                 out.println(r.toText());
                 return r.compatible() ? 0 : 3;
             }
+            if ("diff-index".equals(cmd)) {
+                if (args.length < 3) {
+                    err.println("diff-index requires old.json and new.json");
+                    return 2;
+                }
+                String oldJson = new String(Files.readAllBytes(new File(args[1]).toPath()), StandardCharsets.UTF_8);
+                String newJson = new String(Files.readAllBytes(new File(args[2]).toPath()), StandardCharsets.UTF_8);
+                out.print(IndexDiff.diffJson(oldJson, newJson));
+                return 0;
+            }
+            if ("index-apk".equals(cmd)) {
+                if (args.length < 2) {
+                    err.println("index-apk requires an APK path");
+                    return 2;
+                }
+                File input = new File(args[1]);
+                File output = null;
+                for (int i = 2; i < args.length; i++) {
+                    if ("-o".equals(args[i]) || "--output".equals(args[i])) {
+                        output = new File(need(args, ++i, args[i]));
+                    } else {
+                        err.println("unknown option: " + args[i]);
+                        usage(err);
+                        return 2;
+                    }
+                }
+                String json = ApkIndexer.toJson(input);
+                if (output == null) {
+                    out.print(json);
+                    if (!json.endsWith("\n")) out.println();
+                } else {
+                    if (output.getAbsoluteFile().getParentFile() != null) {
+                        output.getAbsoluteFile().getParentFile().mkdirs();
+                    }
+                    Files.write(output.toPath(), json.getBytes(StandardCharsets.UTF_8));
+                    out.println("Wrote APK method index: " + output + " (" + json.length() + " chars)");
+                }
+                return 0;
+            }
             if ("patch".equals(cmd)) {
                 if (args.length < 2) {
                     err.println("patch requires an APK path");
@@ -70,6 +111,16 @@ public final class MobilePatcherMain {
                         o.extraPermissions.add(need(args, ++i, a));
                     } else if (a.startsWith("--permission=")) {
                         o.extraPermissions.add(a.substring("--permission=".length()));
+                    } else if ("--hook".equals(a)) {
+                        o.genericHookSelectors.add(need(args, ++i, a));
+                    } else if (a.startsWith("--hook=")) {
+                        o.genericHookSelectors.add(a.substring("--hook=".length()));
+                    } else if ("--hook-file".equals(a)) {
+                        o.hookFile = new File(need(args, ++i, a));
+                    } else if (a.startsWith("--hook-file=")) {
+                        o.hookFile = new File(a.substring("--hook-file=".length()));
+                    } else if ("--hook-all-hookable".equals(a)) {
+                        o.hookAllHookable = true;
                     } else if ("--dry-run".equals(a)) {
                         o.dryRun = true;
                     } else if ("--quiet".equals(a)) {
@@ -137,7 +188,11 @@ public final class MobilePatcherMain {
         out.println("  sheep-mobile-patcher info <game.apk>");
         out.println("  sheep-mobile-patcher patch <game.apk> [-o out.apk] [--ks file --ks-pass pass --key-alias alias]");
         out.println("                                       [--mod-dir /storage/emulated/0/sheep-mod]");
-        out.println("                                       [--permission android.permission.CAMERA]... [--dry-run]");
+        out.println("                                       [--permission android.permission.CAMERA]...");
+        out.println("                                       [--hook owner#method(descriptor)]... [--hook-file hooks.json]");
+        out.println("                                       [--hook-all-hookable] [--dry-run]");
+        out.println("  sheep-mobile-patcher index-apk <game.apk> [-o index.json]");
+        out.println("  sheep-mobile-patcher diff-index <old.json> <new.json>");
         out.println("  sheep-mobile-patcher pack-mod <mod.jar> [-o out-android.jar]");
         out.println("  sheep-mobile-patcher gui          (also opens when run with no arguments)");
         out.println("  sheep-mobile-patcher version");

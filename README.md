@@ -4,7 +4,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.5**）。
+《文明时代 3 / Age of History 3》Mod 加载器与安卓端工具集（当前版本 **0.9.6**）。
 
 本仓库同时包含两部分：
 
@@ -15,7 +15,7 @@
 - **Android Mod 目录**：`/storage/emulated/0/sheep-mod/`
 - **PC Mod 目录**：`sheep-mod/`
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
-- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.5 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，详细记录见 [docs/TESTING.md](docs/TESTING.md)。
+- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.6 版本变更见 [docs/CHANGELOG.md](docs/CHANGELOG.md)，详细记录见 [docs/TESTING.md](docs/TESTING.md)。
 
 ## 主要特性
 
@@ -138,7 +138,7 @@ PC Mod 放入 `sheep-mod/` 即可：含 `mod.json` 的文件夹，或文件名�
   java -jar sheep-installer.jar report --game-dir "<游戏目录>" --output sheep-report.zip
   ```
 
-- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `905`），数值更大即视为更新版本。
+- PC 更新检查默认不联网；配置更新源后可用 `check-update` 检查更新，`versionCode` 为单调递增数值代号（当前 `906`），数值更大即视为更新版本。
 
 完整命令行、更新源、回滚、便携启动、Mod 安装/签名与故障排查见 [docs/USAGE.md](docs/USAGE.md)。
 

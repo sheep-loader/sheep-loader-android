@@ -1,4 +1,4 @@
-# API 稳定性与 Mod 兼容规范（0.9.5 / 1.0）
+# API 稳定性与 Mod 兼容规范（0.9.6 / 1.0）
 
 ## 1. API 冻结声明
 
@@ -18,6 +18,8 @@
 6. 向后兼容的新增（不修改既有签名）允许加入冻结 API；例如 `LoaderContext.hasEmbeddedCode()/runEmbeddedCode(...)` 属于显式 opt-in 新增。使用新 API 的 Mod 应把 `depends.sheeploader` 下限写成实际包含该 API 的版本（如 `>=1.0.0, <2.0.0`），不要对缺少新 API 的旧加载器声明兼容。
 
 > **0.9.5 格式变更说明**：`mod.json` 从 `schema: 2` **硬切**为 Fabric 风格的 `schemaVersion: 3`，不改动已冻结的 Java API 签名。旧 schema 2 清单会被明确拒绝并提示迁移，不再兼容；新格式字段见 [MOD_FORMAT.md](MOD_FORMAT.md)。这是 1.0 前的清单格式破坏性变更，因此加载器版本单独进入 **0.9.5**。
+>
+> **0.9.6 扩展说明**：方法级 Hook、原生对象访问、存档旁车、UI 输入/地图相机、剧本编辑器与 UFMS 预留均以**新增 API** 形式加入，不修改 0.9.5 已冻结签名。使用这些 API 的 Mod 应把 `depends.sheep.api` 下限提高到 `>=0.9.6, <2.0.0`（Android 内置 API 同理），仅使用旧 API 的 Mod 可继续使用 `>=0.9.0, <2.0.0`。
 
 ## 2. 推荐写法：同时兼容 0.9.0 及 1.0+
 

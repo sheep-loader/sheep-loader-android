@@ -52,7 +52,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有 SAFE MODE），成功 ready 后 marker 被删除。
 - [ ] 游戏内 Mod Manager：Up/Dn 调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 latest.log；Self-Test 生成 `selftest-report.json` 且全部通过；Reload Data/Reload Scripts 后日志出现 reload 记录。
-- [ ] `version` / `status` 显示 `versionCode 905`；`state.json` 含 `"versionCode": 905`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 906`；`state.json` 含 `"versionCode": 906`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按 SemVer 数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 mod 文件后 `verify-mod` 失败。
@@ -60,6 +60,18 @@ python3 scripts/generate-api-html.py --check
 - [ ] 声明式规则：从源码复制/构建 `examples/example-rules-mod/` 到 `sheep-mod/`，启动日志含 `[rules:sheep.example.rules:rules/main.json] loaded 2 rule(s)`；`turnStart` 日志出现。
 - [ ] 脚本沙箱：脚本 mod 在 `custom.sheep` 中声明 `"scriptSandbox": true` 时 `Java.type('java.io.File')` 被拦截，`Sheep` 门面与白名单类可用；未声明时行为不变。
 - [ ] 无效 JSON 覆盖结果（例如 full-file 覆盖一个 `.json` 为非法内容）时 `preflight` 报 `invalid JSON overlay result`。
+
+## 2.8 0.9.6 扩展能力预检
+
+- [ ] `SheepApi.methodHooks()`：用描述符注册 `before/after` Hook，能读取/修改参数与返回值、调用 `skipOriginal()`；异常隔离计数增加；`onIfAvailable` 在不存在的方法上返回 null。
+- [ ] Android：`index-apk game.apk -o index.json` 与 `diff-index old.json new.json` 可运行；`patch --hook owner#method(desc)` 或 `--hook-file` 生成 wrapper 后，在运行日志中确认对应 `MethodHooks` 回调触发（使用测试 Mod 或日志）。
+- [ ] `GameObjects` 读取玩家文明的 `fGold` 并通过 `trySet` 修改；`SheepApi.refreshWorld()` 刷新缓存；`GameTasks.runOnMainThread` 从后台线程回到主线程执行。
+- [ ] `SheepApi.saveData(modId)` 按槽写入 `.sheep/save-data/<slot>/<modId>.json`；读档后自动恢复；禁用 Mod 再启用文件仍存在；`SaveDataEvent` 四个阶段按要求触发，`Save_1` 异常触发 `SAVE_FAILURE` 且原异常保留。
+- [ ] `SheepApi.ui().input().register(priority, ...)` 拦截 F8/点击并消费事件；关闭注册后事件恢复传递；`NativeUi`/`NativeMenu` 原版元素仍可操作。
+- [ ] `SheepApi.mapView()`：在 Steam 构建上相机坐标/缩放/可见范围正常；旧 2024 构建返回 NaN/null/默认值不抛异常；`onDrawAfter` 在 `Map.drawMap` 后执行。
+- [ ] 编辑器：进入剧本编辑器时 `SheepApi.editor().isEditingScenario()`/`scenario()`/`details()`/`scenarioTag()` 可读；`addPage` + `addEntry` 可在指定编辑器画面显示入口并打开自定义页；`EditorData` 的 `save/copyTo/exportTo/importFrom` 生成/读取 `.sheep/editor-data/<modId>/<scenarioTag>.json`。
+- [ ] UFMS 预留：注册测试命令 `ping` 并 `dispatch("/ping")` 返回回复；拦截器可消费命令；`Ufms.time().advanceTurns` 在无 provider 时返回 unsupported；`capture` 返回元数据，`restore` 默认 unsupported；安装测试 `UfmsProvider` 后恢复/时间/参与者接口走 provider。
+- [ ] `version`/`status` 显示 `0.9.6` 与 `versionCode 906`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 0.9.6。
 
 ## 2.7 0.9.5 schemaVersion 3 与 Gauntlet 修复预检
 
@@ -181,6 +193,7 @@ python3 scripts/generate-api-html.py --check
 - 0.9.2 彩蛋验证：Maven 61 个测试全部通过；新增 `name="8218"` + `rainfall=true` 元数据解析、触发条件匹配和 8218 模态窗口 overlay 测试；版本号统一为 0.9.2；未重新打发布包。
 - 0.9.3 修复验证：Maven 65 个测试全部通过；覆盖 UI 输入链修复、CJK 字体默认加载、分辨率提示、8218 文案/关闭逻辑、`GameReady` 自动触发集成测试，宣战 `NoSuchMethodError` 修复（`HookTransformerTest` 校验转换后字节码里所有 `SheepHooks` 静态调用签名），以及 `versionCode`（903）数值比较与 `0.9.114514 < 0.10.1` 的 SemVer 回归测试；已重新打包 0.9.3 并同步到两个工作区游戏目录。
 - 0.9.5 验证：`./mvnw -B clean test` 全量通过（`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX 并生成 `release/sheep-loader-android-0.9.5.zip` 及 sha256，通过 `verify-release.py`；`site-check` 通过；`pack-mod` smoke 产物为 `schemaVersion: 3` + `classes.dex`。
+- 0.9.6 验证：共享基线 `./mvnw -B clean test` 全量通过（新增 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、`UiInputTest`、`EditorDataTest`、`SaveFailureEventTest`、`UfmsReservedTest` 等；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX（498140 字节）并生成 `release/sheep-loader-android-0.9.6.zip`、源码 zip 与 sha256，通过 `verify-release.py`；`site-check` 通过；`sheep-mobile-patcher version` 输出 `0.9.6`，`pack-mod` smoke 生成含 1 dex / 3 classes 的 DEX JAR；真实 APK 的 `index-apk`/`--hook` 端到端改包测试仍待提供 `-Dsheep.test.apk`。
 - 安装/启动/doctor 流程未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 - Android 0.9.3 同步验证：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `release/sheep-loader-0.9.3/`，发布守卫通过（37 files，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。
 - 0.9.3 实机验证（2026-12-28 记录）：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行与 Android 改包/运行，未发现问题；此前“待手动验收/待真机验收”状态已更新（见 [PLATFORMS.md](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。

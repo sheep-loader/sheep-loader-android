@@ -1796,6 +1796,7 @@ public final class UiRuntime {
 
         @Override
         public boolean keyDown(int keycode) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchKeyDown(keycode)) return true;
             if (ui.handleResolutionKey(keycode)) return true;
             if (ui.handleEasterEggKey(keycode)) return true;
             if (stage.keyDown(keycode)) return true;
@@ -1805,16 +1806,19 @@ public final class UiRuntime {
 
         @Override
         public boolean keyUp(int keycode) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchKeyUp(keycode)) return true;
             return stage.keyUp(keycode) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean keyTyped(char character) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchKeyTyped(character)) return true;
             return stage.keyTyped(character) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean touchDown(int screenX, int screenY, int pointer, int button) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchTouchDown(screenX, screenY, pointer, button)) return true;
             if (ui.handleResolutionPointerDown(screenX, screenY, button)) return true;
             if (ui.handleEasterEggPointerDown(button)) return true;
             float[] p = ui.mapTouchPoint(screenX, screenY, pointer, true);
@@ -1823,6 +1827,7 @@ public final class UiRuntime {
 
         @Override
         public boolean touchUp(int screenX, int screenY, int pointer, int button) {
+            boolean intercepted = sheep.api.ui.UiInput.INSTANCE.dispatchTouchUp(screenX, screenY, pointer, button);
             if (ui.handleResolutionPointerUp(button)) return true;
             if (ui.handleEasterEggPointerUp(button)) return true;
             float[] p = ui.mapTouchPoint(screenX, screenY, pointer, false);
@@ -1830,34 +1835,40 @@ public final class UiRuntime {
                 ui.touchMapping[pointer] = 0;
                 ui.touchMappingLocked[pointer] = false;
             }
+            if (intercepted) return true;
             return stage.touchUp(Math.round(p[0]), Math.round(p[1]), pointer, button) || ui.capturesAllInputNow();
         }
 
         // Not present on libGDX 1.10 InputProcessor, but still overrides the default method on 1.12+/1.13.
         public boolean touchCancelled(int screenX, int screenY, int pointer, int button) {
+            boolean intercepted = sheep.api.ui.UiInput.INSTANCE.dispatchTouchCancelled(screenX, screenY, pointer, button);
             ui.swallowNextTouchUp = false;
             ui.pendingResolutionChoice = 0;
             for (int i = 0; i < ui.touchMapping.length; i++) {
                 ui.touchMapping[i] = 0;
                 ui.touchMappingLocked[i] = false;
             }
+            if (intercepted) return true;
             return ui.capturesAllInputNow();
         }
 
         @Override
         public boolean touchDragged(int screenX, int screenY, int pointer) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchTouchDragged(screenX, screenY, pointer)) return true;
             float[] p = ui.mapTouchPoint(screenX, screenY, pointer, false);
             return stage.touchDragged(Math.round(p[0]), Math.round(p[1]), pointer) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean mouseMoved(int screenX, int screenY) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchMouseMoved(screenX, screenY)) return true;
             float[] p = ui.mapHoverPoint(screenX, screenY);
             return stage.mouseMoved(Math.round(p[0]), Math.round(p[1])) || ui.capturesAllInputNow();
         }
 
         @Override
         public boolean scrolled(float amountX, float amountY) {
+            if (sheep.api.ui.UiInput.INSTANCE.dispatchScrolled(amountX, amountY)) return true;
             return stage.scrolled(amountX, amountY) || ui.capturesAllInputNow();
         }
     }

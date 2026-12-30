@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "sheep.example.data",
   "name": "Sheep Example Data Mod",
-  "version": "0.9.5",
+  "version": "0.9.6",
   "environment": "pc",
   "depends": {
     "sheeploader": ">=0.9.0, <2.0.0"

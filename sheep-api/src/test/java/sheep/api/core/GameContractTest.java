@@ -451,6 +451,56 @@ class GameContractTest {
             // Localization bridge
             c.field("aoc/kingdoms/lukasz/jakowski/LanguageManager", "bundle", "Lcom/badlogic/gdx/utils/I18NBundle;");
             c.field("aoc/kingdoms/lukasz/jakowski/setting/SettingsManager", "LANGUAGE_TAG", "Ljava/lang/String;");
+
+            // Map camera / coordinates / zoom / editor details (MapView + ScenarioEditor)
+            c.field(GAME, "mapCoords", null);
+            c.field(GAME, "mapScale", null);
+            c.field(GAME, "mapTouchManager", null);
+            c.field(GAME, "iActiveProvince", "I");
+            c.field(GAME, "iHoveredProvinceID", "I");
+            String camera = "aoc/kingdoms/lukasz/map/map/MapCamera";
+            // Older 2024 builds predate MapCamera; MapView fails safely to NaN there.
+            if (c.info(camera) != null) {
+                for (String m : new String[]{"getAngleNow", "getCameraHeight", "getNearMagnification"}) {
+                    c.method(camera, m, "()F");
+                }
+                c.method(camera, "isTilted", "()Z");
+                c.method(camera, "getCombined", "()Lcom/badlogic/gdx/math/Matrix4;");
+                c.method(camera, "screenToViewX", "(FF)F");
+                c.method(camera, "screenToViewX", "(FFF)F");
+                c.method(camera, "screenToViewY", "(FF)F");
+                c.method(camera, "screenToViewY", "(FFF)F");
+                c.method(camera, "mapToScreenX", "(FF)F");
+                c.method(camera, "mapToScreenY", "(FF)F");
+                c.method(camera, "viewToScreenX", "(FF)F");
+                c.method(camera, "viewToScreenY", "(FF)F");
+                c.method(camera, "provinceCenterToScreenX", "(IF)F");
+                c.method(camera, "provinceCenterToScreenY", "(IF)F");
+            }
+            String coords = "aoc/kingdoms/lukasz/map/map/MapCoords";
+            for (String m : new String[]{"getPosX", "getPosY"}) c.method(coords, m, "()I");
+            for (String m : new String[]{"setPosX", "setPosY"}) c.method(coords, m, "(I)V");
+            c.method(coords, "centerToProvinceID", "(I)V");
+            c.method(coords, "getDisableMovingMap", "()Z");
+            c.method(coords, "setDisableMovingMap", "(Z)V");
+            String scale = "aoc/kingdoms/lukasz/map/map/MapScale";
+            c.field(scale, "MINSCALE", "F");
+            c.field(scale, "MAXSCALE", "F");
+            c.method(scale, "getCurrentScale", "()F");
+            c.method(scale, "setCurrentScale", "(F)V");
+            c.method(scale, "scrollScale", "(I)V");
+            c.method(scale, "getEnableScaling", "()Z");
+            c.method(scale, "setEnableScaling", "(Z)V");
+            String map = "aoc/kingdoms/lukasz/map/map/Map";
+            c.method(map, "drawMap", "(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V");
+            c.method(map, "drawMapBorder", "(Lcom/badlogic/gdx/graphics/g2d/SpriteBatch;)V");
+            c.field(ms, "sActiveScenarioTag", "Ljava/lang/String;");
+            c.field(ms, "scenarioEditorDetails", "L" + ms + "$Details;");
+            c.field(ms, "scenarioEditor_isCampaign", "Z");
+            String details = ms + "$Details";
+            for (String f : new String[]{"Name", "Author", "Civs", "Age", "Year", "Month", "Day", "Campaign"}) {
+                c.field(details, f, null);
+            }
         }
         assertTrue(errors.isEmpty(), "Contract failures for " + build + ":\n  " + String.join("\n  ", errors));
     }

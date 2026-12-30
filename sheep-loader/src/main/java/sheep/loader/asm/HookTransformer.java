@@ -483,9 +483,14 @@ public final class HookTransformer implements ClassFileTransformer {
             addHook("Save_1", descriptor, "onSaveBefore");
             addHook("Save_1", descriptor, "onSaveAfter");
             return new AdviceAdapter(Opcodes.ASM9, mv, access, name, descriptor) {
+                private final Label tryStart = new Label();
+                private final Label tryEnd = new Label();
+                private final Label handler = new Label();
+
                 @Override
                 protected void onMethodEnter() {
                     visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onSaveBefore", "()V", false);
+                    visitLabel(tryStart);
                 }
 
                 @Override
@@ -493,6 +498,18 @@ public final class HookTransformer implements ClassFileTransformer {
                     if (opcode == Opcodes.RETURN) {
                         visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onSaveAfter", "()V", false);
                     }
+                }
+
+                @Override
+                public void visitMaxs(int maxStack, int maxLocals) {
+                    visitLabel(tryEnd);
+                    visitTryCatchBlock(tryStart, tryEnd, handler, null);
+                    visitLabel(handler);
+                    visitFrame(Opcodes.F_NEW, 0, new Object[0], 1, new Object[]{"java/lang/Throwable"});
+                    visitInsn(Opcodes.DUP);
+                    visitMethodInsn(Opcodes.INVOKESTATIC, HOOKS, "onSaveFailed", "(Ljava/lang/Throwable;)V", false);
+                    visitInsn(Opcodes.ATHROW);
+                    super.visitMaxs(Math.max(maxStack, 2), maxLocals);
                 }
             };
         }
