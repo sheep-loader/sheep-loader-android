@@ -17,7 +17,7 @@
 - **Android Mod 目录**：`/storage/emulated/0/sheep-mod/`
 - **PC Mod 目录**：`sheep-mod/`
 - **许可证**：GPL-3.0-or-later 或经书面授权的闭源许可（见文末）
-- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.6 版本变更见[更新日志](docs/CHANGELOG.md)，详细记录见[测试文档](docs/TESTING.md)。
+- **实机验证**：0.9.3 基线已由作者本人与多名受邀测试者完成长时间实机运行验证（PC 启动与 Android 改包/运行），未发现问题；0.9.7 版本变更见[更新日志](docs/CHANGELOG.md)，详细记录见[测试文档](docs/TESTING.md)。
 
 ## 主要特性
 

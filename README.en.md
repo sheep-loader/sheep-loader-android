@@ -17,7 +17,7 @@ This repository contains two parts:
 - **Android mod directory**: `/storage/emulated/0/sheep-mod/`
 - **PC mod directory**: `sheep-mod/`
 - **License**: GPL-3.0-or-later or a written authorized closed-source license (see the end of this document)
-- **On-device validation**: the 0.9.3 baseline has been validated by the author and several invited testers in long on-device sessions (PC startup and Android patching/runtime) with no issues found; for 0.9.6 changes see the [changelog](docs/CHANGELOG.en.md), and for detailed records see [testing](docs/TESTING.en.md).
+- **On-device validation**: the 0.9.3 baseline has been validated by the author and several invited testers in long on-device sessions (PC startup and Android patching/runtime) with no issues found; for 0.9.7 changes see the [changelog](docs/CHANGELOG.en.md), and for detailed records see [testing](docs/TESTING.en.md).
 
 ## Key features
 

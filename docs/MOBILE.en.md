@@ -166,7 +166,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - Uses built-in R8/D8 (`--min-api 26`) to convert `.class` to `classes.dex`, keeping `mod.json` and resource files and removing `.class`.
 - The mobile runtime loads DEX from memory via `InMemoryDexClassLoader` and calls `ModInitializer.onLoad(LoaderContext)` in dependency order.
-- The mobile runtime embeds the `sheep-api` 0.9.6 shared baseline; you may declare `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` in `mod.json` (auto-satisfied by the built-in API version), but **do not** bundle `sheep/api/*` or `sheep.loader.*` into mod jars.
+- The mobile runtime embeds the `sheep-api` 0.9.7 shared baseline; you may declare `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` in `mod.json` (auto-satisfied by the built-in API version), but **do not** bundle `sheep/api/*` or `sheep.loader.*` into mod jars.
 - Ordinary JVM jars (only `.class`, no `classes.dex`) get the error `use 'sheep mobile pack-mod'` and are skipped.
 - A single code mod initialization failure only logs an error and skips it, without affecting other mods or the game itself.
 - `examples/example-mobile-code-mod` in the source repository is a convertible code mod example (use `pack-mod` to generate a DEX jar; examples are not in release packages); `examples/example-mobile-data-mod/` is a data mod example (sets `PEACE_TAKE_PROVINCES_FROM_ALLIES` in `GV_Peace.json` to `true`).
