@@ -119,7 +119,7 @@ class MobileRuntimeTest {
         write(root.resolve("game/GV_Peace.json"), "{PEACE_TAKE_PROVINCES_FROM_ALLIES: false}");
         Path modDir = tmp.resolve("sheep-mod");
         Path data = modDir.resolve("demo.data");
-        write(data.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\",\"sheep.api\":\"^0.9.0\"},\"entrypoints\":{},\"custom\":{\"sheep\":{\"rules\":[\"rules/main.json\"]}}}");
+        write(data.resolve("mod.json"), "{\"schemaVersion\":3,\"id\":\"demo.data\",\"name\":\"Demo Data\",\"version\":\"1.0.0\",\"environment\":\"android\",\"depends\":{\"sheeploader\":\"*\",\"sheep.api\":\">=0.9.0, <2.0.0\"},\"entrypoints\":{},\"custom\":{\"sheep\":{\"rules\":[\"rules/main.json\"]}}}");
         write(data.resolve("game/Base.txt"), "overlay");
         write(data.resolve("rules/main.json"),
                 "{\"rules\":[{\"id\":\"log-turn\",\"on\":\"turnStart\",\"when\":{\"days\":5},\"do\":[{\"action\":\"log\",\"message\":\"rule-hit-{event.days}\"}]}]}");

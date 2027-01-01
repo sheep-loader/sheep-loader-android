@@ -2,6 +2,12 @@
 
 # 更新日志
 
+## 1.0.0 — 同步 PC 1.0.0 基线与首个 1.0 正式版
+
+- **1.0 正式发布**：版本号同步到 **1.0.0**（`pom.xml`、`Adapter.LOADER_VERSION/API_VERSION = 1.0.0`、`Adapter.VERSION_CODE = 1000`、`SheepApi.API_VERSION`、安装器与 patcher/runtime 版本、适配器 `loaderApi`、示例与 API `mod.json`、打包脚本、CI 预期文件名与函数表站点 `site/sheep-api`）；共享 PC 基线同步到 PC 主仓库 **1.0.0**，已冻结 Java API 保持兼容。
+- **Android 端**：延续 0.9.7 的改包/签名、手机运行时 DEX、通用方法 Hook 与共享基线能力；随仓库 1.0.0 发布包重新构建运行时 DEX，Android 端功能与 0.9.7 保持一致。
+- **发布与许可**：仓库按 GPL-3.0-or-later / Sheep Authorized Closed-Source License 双许可公开发布；发布包由 GitHub Actions 自动构建、校验并上传。
+
 ## 0.9.7 — PairIP 停用（仅限正版副本）与 `pairip` 子命令
 
 > **免责声明**：PairIP 停用仅用于学习、研究，以及让**已购买正版《Age of History 3》**的玩家在自己合法持有的副本上使用 Mod / Mod 加载器。使用该功能必须传入 `--i-own-the-game`（GUI 勾选正版确认复选框），表示确认自己拥有从 Google Play 等正规渠道购买的正版游戏。严禁用于盗版、破解付费内容、规避许可校验或任何侵犯著作权的行为；请勿分发修改后的 APK、游戏资源或绕过校验的产物。

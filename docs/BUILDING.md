@@ -1,6 +1,6 @@
 [中文](BUILDING.md) | [English](BUILDING.en.md)
 
-# 构建与源码说明（0.9.7）
+# 构建与源码说明（1.0.0）
 
 ## 1. 构建与打包
 
@@ -13,7 +13,7 @@
 ```bash
 cd sheep-loader-android
 ./mvnw clean test                # 干净构建 + 全部单元测试（PC 共享模块 + 手机运行时 + patcher 离线测试）
-bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 release/sheep-loader-0.9.7 → 发布守卫 → 生成 zip/校验文件
+bash scripts/package.sh          # 编译 core/api/runtime → 生成 runtime.dex → mvn package → 组装 release/sheep-loader-1.0.0 → 发布守卫 → 生成 zip/校验文件
 bash scripts/package.sh --pc-only  # 可选：只构建 PC 共享基线模块（不生成 DEX，不包含手机端 jar 与 docs/MOBILE.md）
 python3 scripts/generate-api-html.py          # 重新生成 site/sheep-api/ 函数表网页与 api-contract.json
 python3 scripts/generate-api-html.py --check  # 校验已提交站点与源码一致（CI 会运行）
@@ -102,7 +102,7 @@ for a in asm asm-tree asm-commons asm-util asm-analysis; do
 done
 ```
 
-也可以直接从本机已有的 0.9.7 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见[第三方声明](THIRD_PARTY.md)。
+也可以直接从本机已有的 1.0.0 发布包 `payload/lib/` 复制这 6 个 jar 到 `runtime-libs/`。详细依赖与许可证见[第三方声明](THIRD_PARTY.md)。
 
 ---
 
@@ -112,13 +112,13 @@ done
 
 `scripts/package.sh` 在守卫通过后会自动调用 `scripts/make_release_archive.py`（仅依赖 Python 标准库，不要求系统安装 `zip` 命令），在 `release/` 生成：
 
-- 全量模式：`sheep-loader-android-0.9.7.zip` + `.sha256` 与 `sheep-loader-android-0.9.7-src.zip` + `.sha256`
-- `--pc-only` 模式：`sheep-loader-0.9.7-pc-only.zip` + `.sha256` 与 `sheep-loader-0.9.7-pc-only-src.zip` + `.sha256`
+- 全量模式：`sheep-loader-android-1.0.0.zip` + `.sha256` 与 `sheep-loader-android-1.0.0-src.zip` + `.sha256`
+- `--pc-only` 模式：`sheep-loader-1.0.0-pc-only.zip` + `.sha256` 与 `sheep-loader-1.0.0-pc-only-src.zip` + `.sha256`
 
 主要目录：
 
 ```text
-release/sheep-loader-0.9.7/
+release/sheep-loader-1.0.0/
 ├─ sheep-installer.jar / sheep-mobile-patcher.jar
 ├─ install.bat|sh / uninstall.bat|sh / README.md / LICENSE* / VERSION
 ├─ payload/{loader,api,lib,adapters}/...

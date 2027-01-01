@@ -6,7 +6,7 @@
 [![Release](https://img.shields.io/github/v/release/sheep-loader/sheep-loader-android)](https://github.com/sheep-loader/sheep-loader-android/releases/latest)
 [![License](https://img.shields.io/badge/license-GPL--3.0--or--later%20%7C%20Sheep%20Authorized-blue)](LICENSE)
 
-Mod loader and Android toolkit for *Age of History 3* (current version **0.9.7**).
+Mod loader and Android toolkit for *Age of History 3* (current version **1.0.0**).
 
 This repository contains two parts:
 
@@ -17,7 +17,7 @@ This repository contains two parts:
 - **Android mod directory**: `/storage/emulated/0/sheep-mod/`
 - **PC mod directory**: `sheep-mod/`
 - **License**: GPL-3.0-or-later or a written authorized closed-source license (see the end of this document)
-- **On-device validation**: the 0.9.3 baseline has been validated by the author and several invited testers in long on-device sessions (PC startup and Android patching/runtime) with no issues found; for 0.9.7 changes see the [changelog](docs/CHANGELOG.en.md), and for detailed records see [testing](docs/TESTING.en.md).
+- **On-device validation**: the 0.9.3 baseline has been validated by the author and several invited testers in long on-device sessions (PC startup and Android patching/runtime) with no issues found; for 1.0.0 changes see the [changelog](docs/CHANGELOG.en.md), and for detailed records see [testing](docs/TESTING.en.md).
 
 ## Key features
 
@@ -143,7 +143,7 @@ PC mods go directly in `sheep-mod/`: a folder containing `mod.json`, or a JAR wh
   java -jar sheep-installer.jar report --game-dir "<game-dir>" --output sheep-report.zip
   ```
 
-- PC update checks are offline by default; after configuring an update source, use `check-update`; `versionCode` is a monotonically increasing numeric code (currently `907`), and a larger value means a newer version.
+- PC update checks are offline by default; after configuring an update source, use `check-update`; `versionCode` is a monotonically increasing numeric code (currently `1000`), and a larger value means a newer version.
 
 For the full CLI, update sources, rollback, portable launch, mod installation/signing, and troubleshooting, see the [usage guide](docs/USAGE.en.md).
 

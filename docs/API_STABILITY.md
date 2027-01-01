@@ -1,6 +1,6 @@
 [中文](API_STABILITY.md) | [English](API_STABILITY.en.md)
 
-# API 稳定性与 Mod 兼容规范（0.9.7 / 1.0）
+# API 稳定性与 Mod 兼容规范（1.0.0 / 1.x）
 
 ## 1. API 冻结声明
 

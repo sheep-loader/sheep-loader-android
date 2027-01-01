@@ -1,7 +1,7 @@
 {
   "meta": {
     "name": "Sheep API Function Reference",
-    "version": "0.9.7",
+    "version": "1.0.0",
     "platforms": [
       "PC",
       "Android"
@@ -18,7 +18,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.7"
+      "loaderApi": "1.0.0"
     },
     {
       "adapterId": "aoh3-win32-20261219",
@@ -29,7 +29,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.7"
+      "loaderApi": "1.0.0"
     },
     {
       "adapterId": "aoh3-win32-20241021",
@@ -40,7 +40,7 @@
       "classCount": 22,
       "hookSignature": "4294c4a926ff",
       "requiredHooks": 3,
-      "loaderApi": "0.9.7"
+      "loaderApi": "1.0.0"
     }
   ],
   "featureMatrix": [

@@ -35,8 +35,8 @@ import sheep.loader.adapter.AdapterGenerator;
  * game files; all managed files live under {@code <game>/sheep-mod/.sheep}.
  */
 public final class InstallerMain {
-    static final String LOADER_VERSION = "0.9.7";
-    private static final String API_VERSION = "0.9.7";
+    static final String LOADER_VERSION = "1.0.0";
+    private static final String API_VERSION = "1.0.0";
     private static final String[] TEMPLATES = {
             "sheep-play.bat", "sheep-play-debug.bat", "sheep-doctor.bat", "sheep-safe-mode.bat", "sheep-manager.bat",
             "sheep-play.sh", "sheep-play-debug.sh", "sheep-doctor.sh", "sheep-safe-mode.sh", "sheep-manager.sh"

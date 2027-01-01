@@ -2,7 +2,7 @@
   "schemaVersion": 3,
   "id": "sheep.example.mobile.data",
   "name": "Sheep Mobile Example Data Mod",
-  "version": "0.9.7",
+  "version": "1.0.0",
   "environment": "android",
   "depends": {
     "sheeploader": ">=0.9.0, <2.0.0"

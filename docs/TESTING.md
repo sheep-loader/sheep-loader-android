@@ -55,7 +55,7 @@ python3 scripts/generate-api-html.py --check
 - [ ] 安装升级后 `.sheep/backup/state.json` 存在；`java -jar sheep-installer.jar rollback --game-dir <game>` 能恢复上一版并 `doctor` 通过。
 - [ ] 手动在 `.sheep/` 放置 `recovery-needed` 后，用 `sheep-play` 启动应自动进入安全模式（日志有安全模式标记），成功就绪后标记被删除。
 - [ ] 游戏内 Mod 管理器：上移/下移调整顺序会写 `config.json.order` 且下次启动生效；日志筛选框可过滤 `latest.log`；自测生成 `selftest-report.json` 且全部通过；重载数据/重载脚本后日志出现重载记录。
-- [ ] `version` / `status` 显示 `versionCode 907`；`state.json` 含 `"versionCode": 907`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按语义化版本数字比较）。
+- [ ] `version` / `status` 显示 `versionCode 1000`；`state.json` 含 `"versionCode": 1000`；更新源提供 `versionCode` 时按数值判断更新（无 `versionCode` 时按语义化版本数字比较）。
 - [ ] `portable --game-dir <game> --payload <release>/payload --dry-run` 打印便携目录与命令，且游戏目录内未新增文件；实际启动（可选）能进入游戏。
 - [ ] `new-mod` 四种类型（data/script/code/mixin）生成后可 `check-mod` 通过（code/mixin 需 Maven 构建）。
 - [ ] `keygen` → `sign-mod <mod> --key ...` → `verify-mod <mod>` 成功；修改 Mod 文件后 `verify-mod` 失败。
@@ -102,6 +102,12 @@ python3 scripts/generate-api-html.py --check
 - [ ] `ApkPatcherPairipTest` 通过：合成 PairIP APK 不带 `--i-own-the-game` 时 `patch`/`pairip` 拒绝并打印免责声明且不产生输出；带 `--i-own-the-game` 时 `patch` 输出 `PairIP: neutralized`、hooks 命中、v2 签名有效、无 `CHECK_LICENSE`/`com.pairip.*` 组件且保留 `com.pairip.application.Application`；`pairip` 输出无 sheep 标记/`classes2.dex` 且可继续被 `patch` 处理。
 - [ ] 真实正版 APK 手动验证（仅限测试者自己合法持有的副本）：`info` 列出 live gates；`patch <apk> --i-own-the-game -o <out.apk>` 后输出 `info` 显示 `PairIP: neutralized`、`hooks: 33/33 found`、`already patched: true`；`apksigner verify` 通过；真机安装启动正常。
 - [ ] 未识别的 PairIP 布局（缺少 `SignatureCheck`/`VMRunner` 入口）会被工具拒绝，不会生成输出。
+
+## 2.11 1.0.0 版本同步预检
+
+- [ ] `pom.xml`、`Adapter`、`SheepApi`、安装器与 patcher/runtime 版本、适配器 `loaderApi`、示例与 API `mod.json`、打包脚本均为 `1.0.0`，`versionCode` 为 `1000`。
+- [ ] `version`/`status` 输出 `1.0.0 (versionCode 1000, API 1.0.0)`；`sheep-mobile-patcher version` 输出 `1.0.0`；`site/sheep-api/index.html` 与 `api-contract.json` 版本为 `1.0.0`。
+- [ ] `./mvnw -B clean test` 通过；`bash scripts/package.sh` 生成 1.0.0 全量包并通过 `verify-release.py`；共享 PC 基线与 PC 主仓库 1.0.0 保持一致。
 
 ## 3. PC 实机冒烟测试（每个构建）
 
@@ -217,6 +223,7 @@ python3 scripts/generate-api-html.py --check
 - **0.9.6 原生结算 Hook 追加验证（版本号保持 0.9.6）**：Android `./mvnw -B clean test` 全量通过（`SettlementHooksTest` 4 项；`GenericSmaliPatcherTest` 验证目录 30 个可选选择器解析/去重与缺失跳过；`ApkPatcherIntegrationTest` 仍因无 `-Dsheep.test.apk` 跳过 1 项）；`scripts/generate-api-html.py --check` 通过；PC 侧同步通过 `clean test` 与 30 入口 Steam 构建契约；未升级版本号、未创建新标签/发布。
 - **0.9.6 验证**：共享基线 `./mvnw -B clean test` 全量通过（新增 `GenericMethodHookTransformerTest`、`GenericSmaliPatcherTest`、`ApkIndexerTest`、`MobileMethodHookTest`、`UiInputTest`、`EditorDataTest`、`SaveFailureEventTest`、`UfmsReservedTest` 等；`ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过 1 项）；`bash scripts/package.sh` 重建运行时 DEX（498140 字节）并生成 `release/sheep-loader-android-0.9.6.zip`、源码 zip 与 sha256，通过 `verify-release.py`；站点校验通过；`sheep-mobile-patcher version` 输出 `0.9.6`，`pack-mod` 冒烟生成含 1 dex / 3 classes 的 DEX JAR；真实 APK 的 `index-apk`/`--hook` 端到端改包测试仍待提供 `-Dsheep.test.apk`。
 - **0.9.7 验证**：`./mvnw -B clean test` 全量通过（11 个模块、138 项测试，1 项 `ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过；`PairipPatcherTest` 4 项、`ApkPatcherPairipTest` 3 项、`ManifestPatcherTest` 4 项通过）；`bash scripts/package.sh` 重建运行时 DEX（541136 字节）并生成 `release/sheep-loader-android-0.9.7.zip`、源码 zip 与 sha256，`verify-release.py` 输出 `Release verification OK`（56 个文件）；`scripts/generate-api-html.py --check` 通过；`sheep-mobile-patcher version` 输出 `0.9.7`，`sheep-installer version` 输出 `0.9.7 (versionCode 907, API 0.9.7)`；真实 APK 的端到端改包测试仍待提供 `-Dsheep.test.apk`。
+- **1.0.0 版本发布验证（2027-01-02）**：`./mvnw -B clean test` 全量通过（11 个模块、138 项测试，1 项 `ApkPatcherIntegrationTest` 因未提供 `-Dsheep.test.apk` 跳过）；`bash scripts/package.sh` 重建运行时 DEX（541136 字节）并生成 `release/sheep-loader-android-1.0.0.zip`、源码 zip 与 sha256，`verify-release.py` 输出 `Release verification OK`（56 个文件）；`scripts/generate-api-html.py --check` 通过；`sheep-mobile-patcher version` 输出 `1.0.0`，`sheep-installer version` 输出 `1.0.0 (versionCode 1000, API 1.0.0)`；共享 PC 基线同步到 1.0.0，未自动启动游戏。
 - **安装/启动/doctor 流程**未修改原版 `aoh3.exe`、`jre/`、`game/`、`gfx/`、`ui/`、`audio/`、`map/`、`settings/`；发布包通过 `verify-release.py`（无游戏文件/类/资产）。
 - **Android 0.9.3 同步验证**：`mvn test` 79 项中 78 项通过、0 失败、1 项跳过（`ApkPatcherIntegrationTest` 需 `-Dsheep.test.apk` 才执行）；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测并记录 `resolution check: android ... mismatch=false`；`bash scripts/package.sh` 重建运行时 DEX（374468 字节）并生成 `release/sheep-loader-android-0.9.3/`，发布守卫通过（37 个文件，无游戏文件/类/资产），发布包内文档相对链接全部有效，`sheep-mobile-patcher.jar` 内嵌 DEX 与构建产物 SHA-256 一致；冒烟测试确认 `sheep-installer version` 输出 `versionCode 903, API 0.9.3`、patcher `help` 输出 `Sheep Mobile Patcher 0.9.3`；共享源码与 PC 0.9.3 仅保留预期 Android 专属差异（`ModResolver.resolveAndroid`、`InstallerMain` mobile、`SheepManagerGui` 手机端页签、`UiRuntime` AWT 保护）。Android 真机改包/启动/UI 交互已由作者与多名测试者完成长时间实机验证（未发现问题）；两个 PC 工作区游戏目录未改动，`doctor` 均返回 `Result: OK`。
 - **0.9.3 实机验证（2026-12-28 记录）**：项目作者本人与多名受邀测试者完成长时间实机测试，覆盖 PC 启动/运行与 Android 改包/运行，未发现问题；此前“待手动验收/待真机验收”状态已更新（见[平台能力矩阵](PLATFORMS.md)）。逐项交互仍可按上方清单继续回归。

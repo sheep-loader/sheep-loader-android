@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VERSION="0.9.7"
+VERSION="1.0.0"
 NAME="sheep-loader-${VERSION}"
 RELEASE_DIR="${ROOT}/release/${NAME}"
 

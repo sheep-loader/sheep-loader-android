@@ -1,10 +1,10 @@
 [中文](API.md) | [English](API.en.md)
 
-# Sheep API 0.9.7
+# Sheep API 1.0.0
 
 > 公开 Java API 自 **0.9.3** 起冻结，1.0.0 不包含破坏性变更；`mod.json` 自 **0.9.5** 起硬切 Fabric 风格 **`schemaVersion: 3`**；跨 0.9.0+ / 1.0+ 的 `depends.sheeploader` / `depends["sheep.api"]` 写法与迁移规范见 [API 稳定性规范](API_STABILITY.md)，完整格式见 [Mod 格式](MOD_FORMAT.md)。
 >
-> **Android（0.9.7）**：手机运行时内置本 API（与 PC 0.9.7 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep.api` 依赖，以及通用方法 Hook 运行时、对象访问、存档旁车、UI 输入/地图相机、编辑器与 UFMS 预留接口）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认中文字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`custom.sheep.scripts` / `scriptSandbox` 仅桌面端可用），生效的 Mixin 配置会被解析器拒绝；嵌套 JAR（`jars`）需先用 `pack-mod` 合并。代码 Mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 使用 `"environment": "android"`（或 `"*"`），可声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见[平台能力矩阵](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见[安卓端指南](MOBILE.md)。
+> **Android（1.0.0）**：手机运行时内置本 API（与 PC 1.0.0 共享基线，含声明式规则、`SelfTest`、overlay 热重载、每 Mod 资源读取、内置 `sheep.api` 依赖，以及通用方法 Hook 运行时、对象访问、存档旁车、UI 输入/地图相机、编辑器与 UFMS 预留接口）及 `sheep.loader.*`，事件与访问器/动作通过 DEX Hook 桥接；0.9.3 的 UI 输入修复、默认中文字体与 8218 彩蛋同样随共享 `sheep-api` 进入手机运行时（桌面 AWT 分辨率检测与提示在 Android 上跳过）。手机端不支持 Mixin/ASM 运行时字节码（含 ASM 生成的原生按钮）与 Nashorn 脚本（`custom.sheep.scripts` / `scriptSandbox` 仅桌面端可用），生效的 Mixin 配置会被解析器拒绝；嵌套 JAR（`jars`）需先用 `pack-mod` 合并。代码 Mod 源码仍按本 API 编译，再用 `sheep-cli mobile pack-mod` 转成 DEX jar；`mod.json` 使用 `"environment": "android"`（或 `"*"`），可声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（运行时自动满足）。**平台能力矩阵见[平台能力矩阵](PLATFORMS.md)**；函数表网页见 `site/sheep-api/index.html`；详见[安卓端指南](MOBILE.md)。
 
 `sheep-api` 采用与 Fabric 类似的三层结构：
 

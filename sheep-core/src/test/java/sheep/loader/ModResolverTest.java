@@ -194,7 +194,7 @@ class ModResolverTest {
         dataMod("c1", "mod.c1", "1.0.0", "custom:{sheep:{loadAfter:['mod.c2']}}");
         dataMod("c2", "mod.c2", "1.0.0", "custom:{sheep:{loadAfter:['mod.c1']}}");
         dataMod("cdep", "mod.cdep", "1.0.0", "depends:{'mod.c1':'*'}");
-        dataMod("badapi", "mod.badapi", "1.0.0", "depends:{sheeploader:'>=1.0.0'}");
+        dataMod("badapi", "mod.badapi", "1.0.0", "depends:{sheeploader:'>=2.0.0'}");
         dataMod("androidonly", "mod.android", "1.0.0", "environment:'android'");
         dataMod("ok", "mod.ok", "1.0.0", "");
         ModResolution r = ModResolver.resolve(tmp.resolve("sheep-mod"), adapter(), ModConfig.defaults(), log);

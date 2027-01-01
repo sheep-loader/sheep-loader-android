@@ -1,6 +1,6 @@
 [中文](RULES.md) | [English](RULES.en.md)
 
-# Sheep 声明式规则（JSON，0.9.7）
+# Sheep 声明式规则（JSON，1.0.0）
 
 不想写 Java 或 JavaScript 也可以用 JSON 规则做玩法修改：规则 Mod 是普通数据 Mod，在 `mod.json` 中声明 `rules`，`sheep-api` 复用事件总线，在 `LoaderReadyEvent` 之前注册监听器。
 

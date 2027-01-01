@@ -1,6 +1,6 @@
 [中文](MOBILE.md) | [English](MOBILE.en.md)
 
-# Sheep Mobile (Android Patching Tool + Mobile Runtime) 0.9.7
+# Sheep Mobile (Android Patching Tool + Mobile Runtime) 1.0.0
 
 Sheep Mobile consists of two parts:
 
@@ -166,7 +166,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - Uses built-in R8/D8 (`--min-api 26`) to convert `.class` to `classes.dex`, keeping `mod.json` and resource files and removing `.class`.
 - The mobile runtime loads DEX from memory via `InMemoryDexClassLoader` and calls `ModInitializer.onLoad(LoaderContext)` in dependency order.
-- The mobile runtime embeds the `sheep-api` 0.9.7 shared baseline; you may declare `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` in `mod.json` (auto-satisfied by the built-in API version), but **do not** bundle `sheep/api/*` or `sheep.loader.*` into mod jars.
+- The mobile runtime embeds the `sheep-api` 1.0.0 shared baseline; you may declare `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}` in `mod.json` (auto-satisfied by the built-in API version), but **do not** bundle `sheep/api/*` or `sheep.loader.*` into mod jars.
 - Ordinary JVM jars (only `.class`, no `classes.dex`) get the error `use 'sheep mobile pack-mod'` and are skipped.
 - A single code mod initialization failure only logs an error and skips it, without affecting other mods or the game itself.
 - `examples/example-mobile-code-mod` in the source repository is a convertible code mod example (use `pack-mod` to generate a DEX jar; examples are not in release packages); `examples/example-mobile-data-mod/` is a data mod example (sets `PEACE_TAKE_PROVINCES_FROM_ALLIES` in `GV_Peace.json` to `true`).
@@ -176,7 +176,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 The 0.9.0 shared baseline is also available in the mobile runtime: declarative rules (`custom.sheep.rules` in `mod.json`, no JS needed), `SheepApi.runSelfTest()` (writes `.sheep/reports/selftest-report.json`), `SheepApi.reloadData()` / `LoaderContext.reloadData()` overlay hot reload, `LoaderContext.readResource()` per-mod resource reads, and `SheepApi.mods()` includes built-in `sheep.api`. DEX code classes themselves do not support hot reload.
 
-0.9.3 synchronized the PC shared baseline: `Adapter.VERSION_CODE = 903`, numeric `UpdateChecker` comparison, `UiRuntime` input/default CJK font fixes, and the `SheepApiRuntime` 8218 easter egg entered this repository via shared source; `UiRuntime` skips desktop AWT resolution detection and prompts on Android (mobile does not show the desktop "resolution differs from screen resolution" dialog). `sheep-mobile-*` modules and the 33 DEX hook wrapper points keep their mobile implementation and limitations; 0.9.5 synchronized `schemaVersion: 3` manifests, `custom.sheep`, `environment` platform filtering, and built-in `sheep.api` virtual dependency. 0.9.6 synchronized generic method hooks (`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` runtime), `index-apk`/`diff-index` tools, object access, save sidecar, `UiInput`/`MapView`, scenario editor, and UFMS reservation interfaces, and added the `Save_1` exception callback. 0.9.7 adds PairIP neutralization: the `pairip` subcommand and `patch --i-own-the-game` (legitimate copies only) disable AoH3's PairIP integrity/licence/native-VM gates, clean manifest gates, and keep the string-vault shell; `PairipPatcher` + `ManifestPatcher` node-tree rewrite + synthetic-APK end-to-end tests; `info` now treats handleable `PairIP: active` as patchable and lists the live gates.
+0.9.3 synchronized the PC shared baseline: `Adapter.VERSION_CODE = 903`, numeric `UpdateChecker` comparison, `UiRuntime` input/default CJK font fixes, and the `SheepApiRuntime` 8218 easter egg entered this repository via shared source; `UiRuntime` skips desktop AWT resolution detection and prompts on Android (mobile does not show the desktop "resolution differs from screen resolution" dialog). `sheep-mobile-*` modules and the 33 DEX hook wrapper points keep their mobile implementation and limitations; 0.9.5 synchronized `schemaVersion: 3` manifests, `custom.sheep`, `environment` platform filtering, and built-in `sheep.api` virtual dependency. 0.9.6 synchronized generic method hooks (`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` runtime), `index-apk`/`diff-index` tools, object access, save sidecar, `UiInput`/`MapView`, scenario editor, and UFMS reservation interfaces, and added the `Save_1` exception callback. 0.9.7 adds PairIP neutralization: the `pairip` subcommand and `patch --i-own-the-game` (legitimate copies only) disable AoH3's PairIP integrity/licence/native-VM gates, clean manifest gates, and keep the string-vault shell; `PairipPatcher` + `ManifestPatcher` node-tree rewrite + synthetic-APK end-to-end tests; `info` now treats handleable `PairIP: active` as patchable and lists the live gates. 1.0.0 synchronizes the PC shared baseline to 1.0.0 (version, docs, and function-table site); Android-side functionality remains the same as 0.9.7.
 
 ### 1.6 GUI manager
 

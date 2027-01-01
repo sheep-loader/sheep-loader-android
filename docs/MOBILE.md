@@ -1,6 +1,6 @@
 [中文](MOBILE.md) | [English](MOBILE.en.md)
 
-# Sheep Mobile（安卓端修改工具 + 手机运行时）0.9.7
+# Sheep Mobile（安卓端修改工具 + 手机运行时）1.0.0
 
 Sheep Mobile 由两部分组成：
 
@@ -166,7 +166,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 - 使用内置的 R8/D8（`--min-api 26`）把 `.class` 转成 `classes.dex`，保留 `mod.json` 和资源文件，移除 `.class`。
 - 手机运行时通过 `InMemoryDexClassLoader` 从内存加载 DEX，按依赖顺序调用 `ModInitializer.onLoad(LoaderContext)`。
-- 手机运行时内置 `sheep-api` 0.9.7 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 Mod jar。
+- 手机运行时内置 `sheep-api` 1.0.0 共享基线；可以在 `mod.json` 中声明 `"depends": {"sheep.api": ">=0.9.0, <2.0.0"}`（由内置 API 版本自动满足），但**不要**把 `sheep/api/*` 或 `sheep.loader.*` 打进 Mod jar。
 - 普通 JVM jar（只有 `.class` 没有 `classes.dex`）会给出 `use 'sheep mobile pack-mod'` 的错误提示并被跳过。
 - 单个代码 Mod 初始化失败只记录错误并跳过，不影响其它 Mod 与游戏本体。
 - 源码仓库的 `examples/example-mobile-code-mod` 是可转换的代码 Mod 示例（用 `pack-mod` 生成 DEX jar；发布包不包含示例）；`examples/example-mobile-data-mod/` 是数据 Mod 示例（把 `GV_Peace.json` 的 `PEACE_TAKE_PROVINCES_FROM_ALLIES` 设为 `true`）。
@@ -176,7 +176,7 @@ java -jar sheep-mobile-patcher.jar pack-mod <mod.jar> [-o <mod-android.jar>]
 
 0.9.0 共享基线在手机运行时同样可用：声明式规则（`mod.json` 的 `custom.sheep.rules`，无需 JS）、`SheepApi.runSelfTest()`（写 `.sheep/reports/selftest-report.json`）、`SheepApi.reloadData()` / `LoaderContext.reloadData()` 覆盖层热重载、`LoaderContext.readResource()` 每 Mod 资源读取、`SheepApi.mods()` 中包含内置 `sheep.api`。DEX 代码类本身不支持热重载。
 
-0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认中文字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。0.9.7 新增 PairIP 停用：`pairip` 子命令与 `patch --i-own-the-game`（仅限正版副本）会停用 AoH3 的 PairIP 完整性 / 许可 / 原生 VM 入口、清理 Manifest 门禁并保留字符串 vault 外壳；`PairipPatcher` + `ManifestPatcher` 节点树重写 + 合成 APK 端到端测试；`info` 现在把可处理的 `PairIP: active` 视为可改包并列出 live gates。
+0.9.3 同步 PC 共享基线：`Adapter.VERSION_CODE = 903`、`UpdateChecker` 数值版本比较、`UiRuntime` 输入/默认中文字体修复与 `SheepApiRuntime` 8218 彩蛋已随共享源码进入本仓库；`UiRuntime` 在 Android 上跳过桌面 AWT 分辨率检测与提示（手机不显示桌面“分辨率与屏幕分辨率不符”对话框）。`sheep-mobile-*` 模块与 33 个 DEX Hook 包装点保持原有的移动端实现与限制；0.9.5 同步 `schemaVersion: 3` 清单、`custom.sheep`、`environment` 平台筛选与内置 `sheep.api` 虚拟依赖。0.9.6 同步通用方法 Hook（`--hook`/`--hook-file`/`--hook-all-hookable` + `MethodHooks` 运行时）、`index-apk`/`diff-index` 工具、对象读写、存档旁车、`UiInput`/`MapView`、剧本编辑器与 UFMS 预留接口，并补充 `Save_1` 异常回调。0.9.7 新增 PairIP 停用：`pairip` 子命令与 `patch --i-own-the-game`（仅限正版副本）会停用 AoH3 的 PairIP 完整性 / 许可 / 原生 VM 入口、清理 Manifest 门禁并保留字符串 vault 外壳；`PairipPatcher` + `ManifestPatcher` 节点树重写 + 合成 APK 端到端测试；`info` 现在把可处理的 `PairIP: active` 视为可改包并列出 live gates。1.0.0 同步 PC 共享基线到 1.0.0（版本号、文档与函数表站点）；Android 端功能与 0.9.7 保持一致。
 
 ### 1.6 图形管理器
 

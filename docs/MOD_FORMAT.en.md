@@ -1,6 +1,6 @@
 [中文](MOD_FORMAT.md) | [English](MOD_FORMAT.en.md)
 
-# Mod Format (0.9.7, schemaVersion 3)
+# Mod Format (1.0.0, schemaVersion 3)
 
 > Since **0.9.5**, `mod.json` uses Fabric-style **`schemaVersion: 3`**. Legacy `schema: 2` (including top-level `loaderApi`, `game`, and `dependencies`) is **no longer compatible**: resolution reports `legacy schema 2 mod.json is no longer supported; migrate to schemaVersion 3` and disables the mod; the loader does not guess or auto-migrate old manifests. See §8 for the migration table.
 >
@@ -167,7 +167,7 @@ Fabric-style `jars` adds extra JARs to the code classpath:
 ### 4.1 Required and optional dependencies
 
 - Targets in `depends` must exist, not be disabled, and satisfy at least one range (all AND clauses inside a string satisfied, or any range in an array satisfied); otherwise the mod is disabled with the reason recorded in logs/`ModResolution.errors`; other mods depending on a disabled mod are disabled recursively.
-- Virtual mods: `sheeploader` always exists with the current loader API version (`Adapter.API_VERSION`, currently `0.9.7`). On PC, `sheep.api` comes from the real `sheep-api.jar`; **on Android**, the built-in API automatically satisfies the `sheep.api` dependency (same version `Adapter.API_VERSION`), with no need to install `sheep-api.jar`.
+- Virtual mods: `sheeploader` always exists with the current loader API version (`Adapter.API_VERSION`, currently `1.0.0`). On PC, `sheep.api` comes from the real `sheep-api.jar`; **on Android**, the built-in API automatically satisfies the `sheep.api` dependency (same version `Adapter.API_VERSION`), with no need to install `sheep-api.jar`.
 - `provides` exposes the mod under multiple alias ids; references to aliases in dependencies, `recommends`, `suggests`, `breaks`, and `conflicts` resolve to the provider and its version.
 - `recommends`/`suggests` only affect load order when the target exists (provider before declaring mod) and log version mismatches; they never disable the declaring mod.
 - Invalid version ranges are rejected during manifest parsing, attributed to that mod package and disabling that mod, without making resolution throw.

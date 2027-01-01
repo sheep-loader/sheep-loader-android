@@ -2,6 +2,12 @@
 
 # Changelog
 
+## 1.0.0 — PC 1.0.0 baseline sync and first stable 1.0 release
+
+- **1.0 stable release**: synced version to **1.0.0** (`pom.xml`, `Adapter.LOADER_VERSION/API_VERSION = 1.0.0`, `Adapter.VERSION_CODE = 1000`, `SheepApi.API_VERSION`, installer and patcher/runtime versions, adapter `loaderApi`, example and API `mod.json`, packaging script, CI expected file names, and the `site/sheep-api` function-table site); the shared PC baseline is synced to PC main repository **1.0.0**, and the frozen Java API remains compatible.
+- **Android side**: retains the 0.9.7 patching/signing, mobile runtime DEX, generic method hook, and shared baseline capabilities; the runtime DEX is rebuilt with the 1.0.0 release package, and Android-side functionality remains the same as 0.9.7.
+- **Release and licensing**: the repository is published publicly under GPL-3.0-or-later / Sheep Authorized Closed-Source License; release packages are built, verified, and uploaded automatically by GitHub Actions.
+
 ## 0.9.7 — PairIP neutralization (legitimate copies only) and the `pairip` subcommand
 
 > **Disclaimer**: PairIP neutralization is provided only for study, research, and so that players who **purchased a legitimate copy of Age of History 3** can run mods / a mod loader on their own lawful copy. Using it requires passing `--i-own-the-game` (or ticking the legitimate-copy checkbox in the GUI), confirming that you own a legitimate copy purchased via Google Play or another official channel. It must not be used for pirated copies, paid-content cracking, licence evasion, or any copyright-infringing activity; do not redistribute modified APKs, game files, or outputs with verification bypassed.

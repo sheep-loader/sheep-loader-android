@@ -1,6 +1,6 @@
 [中文](ARCHITECTURE.md) | [English](ARCHITECTURE.en.md)
 
-# 实现范围与架构（0.9.7）
+# 实现范围与架构（1.0.0）
 
 本文记录加载器、`sheep-api`、Android 修改工具与手机运行时的技术实现范围、平台边界和已知限制。API 具体签名见 [API 参考](API.md)，格式规范见 [Mod 格式](MOD_FORMAT.md)、[补丁格式](PATCH_FORMAT.md)、[语言格式](LANGUAGE_FORMAT.md)，安卓端使用说明见[安卓端指南](MOBILE.md)。
 
@@ -58,13 +58,13 @@
 
 ## 2. 平台范围与共享核心
 
-- **本仓库范围**：同时维护 PC 共享基线（`sheep-core` / `sheep-loader` / `sheep-api` / `sheep-installer` / 适配器与 PC 示例）和 Android 端（`sheep-mobile-patcher` / `sheep-mobile-runtime` / 手机示例）。共享源码与 PC 主仓库同步到 **0.9.7**；Android 端保留自己的 `InstallerMain` mobile 子命令、`SheepManagerGui` 手机端页签、国际化文案、`ModResolver.resolveAndroid` 与[安卓端指南](MOBILE.md)。
-- **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志、`Adapter`（含单调 `VERSION_CODE = 907`）等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们；手机运行时复用 `sheep-core` 与 `sheep-api` 的公开/内部类（除 Mixin 相关类）。
+- **本仓库范围**：同时维护 PC 共享基线（`sheep-core` / `sheep-loader` / `sheep-api` / `sheep-installer` / 适配器与 PC 示例）和 Android 端（`sheep-mobile-patcher` / `sheep-mobile-runtime` / 手机示例）。共享源码与 PC 主仓库同步到 **1.0.0**；Android 端保留自己的 `InstallerMain` mobile 子命令、`SheepManagerGui` 手机端页签、国际化文案、`ModResolver.resolveAndroid` 与[安卓端指南](MOBILE.md)。
+- **共享核心**：`sheep-core` 模块承载 `OverlayEngine`、JSON 补丁、`ModResolver`、`GameHooks`、日志、`Adapter`（含单调 `VERSION_CODE = 1000`）等纯 Java 核心；`sheep-loader`（Agent）与 `sheep-installer` 的 shaded jar 内嵌这些类，`sheep-api` 通过 `sheep-loader` 依赖使用它们；手机运行时复用 `sheep-core` 与 `sheep-api` 的公开/内部类（除 Mixin 相关类）。
 - **平台边界**：PC 端通过 Java Agent + Mixin/ASM 修改字节码，支持 Nashorn 脚本与 ASM 原生按钮注入；Android 端通过离线 DEX 包装固定 33 个 Hook 点，不支持运行时字节码修改、Mixin、Nashorn 脚本或 ASM 原生按钮注入；`UiRuntime` 的桌面 AWT 分辨率检测在 Android 上跳过。完整能力对比见[平台能力矩阵](PLATFORMS.md)。
 
 ---
 
-## 3. 已知限制（0.9.7）
+## 3. 已知限制（1.0.0）
 
 - 事件系统已覆盖生命周期、时间/经济、外交、建造、招兵、移动、军队、省份归属/控制、科技、贷款、战斗起止、围城状态/进度、法案、事件决策、AI 与和平条约；更细的战斗内部过程、部分 AI 决策和事件选项结果尚需额外 Hook/适配。
 - 自定义 UI 未设置 `UiTheme.fontPath` 时默认加载游戏自带 CJK 字体（`game/fonts/NotoSansCJKkr-Regular.otf`，回退 `DOSGothic.ttf`），中文可正常显示；也可用 `UiTheme.useDefaultCjkFont(26)` / `useFont(path, size)` 指定其他字体或字号。0.9.3 的字体渲染与新增 UI 交互已纳入作者及多名测试者的长时间实机验证；更细的分辨率/界面组合仍可按[测试文档](TESTING.md)清单回归。
@@ -75,4 +75,4 @@
 - 热重载仅覆盖数据/语言 overlay、脚本与声明式规则；Java 类字节码、Mixin 与 Android DEX 代码类热替换仍需重启游戏/重新启动应用。
 - `install-mod`/`registry-install` 仅做单包安装与可选 sha256 校验，不自动解析依赖树；`import-workshop` 只导入含 Sheep `mod.json` 的 Workshop 项，官方 `mod.txt` 项由游戏/Steam 原生管理。
 - PC 端不提供原生 Linux 版或 macOS 入口；Linux 通过 Wine 运行 Windows 版游戏（`portable` 同样依赖 Wine）。
-- **Android 端限制**：仅验证过 v1.035 的 APK，其他版本若类/方法签名变化需 `info` 确认并可能拒绝；PairIP 停用仅支持 AoH3 已知布局（`SignatureCheck`/`VMRunner`/`StartupLauncher` 入口），并且仅限已购买正版《Age of History 3》的玩家在自己合法持有的副本上使用（`patch`/`pairip` 必须传 `--i-own-the-game`），未识别的 PairIP 变体会被拒绝；手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本（`custom.sheep.scripts`/`scriptSandbox`）、ASM 原生按钮注入、`EconomyIncomeEvent` 桌面 Mixin 与可取消事件完整接入（详见[平台能力矩阵](PLATFORMS.md)）；运行时为固定 33 个 DEX Hook 包装点，新增 Hook 需要更新运行时 DEX 并重新修改 APK；公共目录依赖“所有文件访问”权限；DEX 运行时与改包流程已由作者与多名测试者完成长时间真机验证，未发现问题；真机测试清单见[测试文档](TESTING.md)。桌面版本号 `versionCode = 907` 由共享 `Adapter` 提供，手机端工具/运行时随仓库一同标记为 0.9.7。
+- **Android 端限制**：仅验证过 v1.035 的 APK，其他版本若类/方法签名变化需 `info` 确认并可能拒绝；PairIP 停用仅支持 AoH3 已知布局（`SignatureCheck`/`VMRunner`/`StartupLauncher` 入口），并且仅限已购买正版《Age of History 3》的玩家在自己合法持有的副本上使用（`patch`/`pairip` 必须传 `--i-own-the-game`），未识别的 PairIP 变体会被拒绝；手机端不支持 Mixin/ASM 运行时字节码、Nashorn 脚本（`custom.sheep.scripts`/`scriptSandbox`）、ASM 原生按钮注入、`EconomyIncomeEvent` 桌面 Mixin 与可取消事件完整接入（详见[平台能力矩阵](PLATFORMS.md)）；运行时为固定 33 个 DEX Hook 包装点，新增 Hook 需要更新运行时 DEX 并重新修改 APK；公共目录依赖“所有文件访问”权限；DEX 运行时与改包流程已由作者与多名测试者完成长时间真机验证，未发现问题；真机测试清单见[测试文档](TESTING.md)。桌面版本号 `versionCode = 1000` 由共享 `Adapter` 提供，手机端工具/运行时随仓库一同标记为 1.0.0。

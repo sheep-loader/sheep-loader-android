@@ -1,6 +1,6 @@
 [中文](USAGE.md) | [English](USAGE.en.md)
 
-# Usage and Installation Guide (0.9.7)
+# Usage and Installation Guide (1.0.0)
 
 This guide covers the release package layout, PC shared baseline installation and launch, CLI tools, Android quick commands, safe mode, update checks, and mod development/distribution commands. For full Android steps and on-device notes see the [Android guide](MOBILE.en.md); for quick daily use see the root [README](../README.en.md); for development and building see [building](BUILDING.en.md).
 
@@ -25,7 +25,7 @@ Android uses `sheep-mobile-patcher.jar` on a user-supplied APK (validated agains
 ## 1. Release package layout
 
 ```text
-sheep-loader-0.9.7/
+sheep-loader-1.0.0/
 ├─ install.bat / uninstall.bat      # Windows install/uninstall (PC)
 ├─ install.sh  / uninstall.sh       # Linux (Wine running the Windows game)
 ├─ sheep-installer.jar              # PC GUI manager (double-click) + install/status/doctor/launch/check-update/gui/mobile etc.
@@ -127,7 +127,7 @@ java -jar sheep-cli.jar check-update --game-dir <game-dir> [--force]    # check 
 java -jar sheep-cli.jar gen-adapter <aoh3.exe|game.jar> [--output <adapter.json>] # auto-generate adapter for unknown/new game
 ```
 
-Update checks are offline by default; enable them by configuring an update source (`-Dsheep.updateUrl=...`, environment variable `SHEEP_UPDATE_URL`, or `sheep-mod/.sheep/update-source.txt`); the source returns `{"version":"0.9.7","versionCode":907,"url":"...","notes":"..."}`, and results are cached for 3 days. `versionCode` is an independent monotonically increasing numeric code (currently `Adapter.VERSION_CODE = 907`, written to `state.json` and visible in `status`/`version`); when present, updates are compared directly by numeric value, otherwise it falls back to component-wise numeric SemVer comparison (`0.9.114514 < 0.10.1`).
+Update checks are offline by default; enable them by configuring an update source (`-Dsheep.updateUrl=...`, environment variable `SHEEP_UPDATE_URL`, or `sheep-mod/.sheep/update-source.txt`); the source returns `{"version":"1.0.0","versionCode":1000,"url":"...","notes":"..."}`, and results are cached for 3 days. `versionCode` is an independent monotonically increasing numeric code (currently `Adapter.VERSION_CODE = 1000`, written to `state.json` and visible in `status`/`version`); when present, updates are compared directly by numeric value, otherwise it falls back to component-wise numeric SemVer comparison (`0.9.114514 < 0.10.1`).
 
 ### Linux (Wine running the Windows game)
 
@@ -184,7 +184,7 @@ The first-launch log should contain (with no other mods installed):
 ```text
 Registered Mixin config sheep-api.mixins.json from sheep.api
 Mixin subsystem ready
-Mod initializer finished: sheep.api 0.9.7 (sheep.api.SheepApiMod)
+Mod initializer finished: sheep.api 1.0.0 (sheep.api.SheepApiMod)
 Game ready (mods active=1, mixin configs=1)
 FrameEvent: frames=1
 ```

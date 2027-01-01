@@ -12,14 +12,14 @@ import java.util.Map;
 
 /** Version adapter descriptor for one exact original executable. */
 public final class Adapter {
-    public static final String LOADER_VERSION = "0.9.7";
-    public static final String API_VERSION = "0.9.7";
+    public static final String LOADER_VERSION = "1.0.0";
+    public static final String API_VERSION = "1.0.0";
     /**
      * Monotonic numeric build code for update comparisons. Unlike the display
      * version string this is a single increasing number: a larger value always
-     * means a newer release (e.g. 0.9.7 -> 907, next release -> 908 or higher).
+     * means a newer release (e.g. 0.9.7 -> 907, 1.0.0 -> 1000).
      */
-    public static final long VERSION_CODE = 907L;
+    public static final long VERSION_CODE = 1000L;
 
     public final String adapterId;
     public final String gameVersion;
